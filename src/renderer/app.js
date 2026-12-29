@@ -40,12 +40,21 @@ const MANUAL_SLOT_COUNT = 12;
 const $ = (id) => document.getElementById(id);
 
 let toastTimer = null;
-function showStageToast(msg) {
+function showStageToast(msg, tone = 'normal') {
   const el = $('stage-toast');
   el.textContent = msg;
+  el.classList.toggle('is-error', tone === 'error');
   el.classList.add('show');
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function describeSaveError(err) {
+  const raw = String((err && err.message) || err || '未知错误');
+  if (/EPERM|EACCES|permission denied|operation not permitted/i.test(raw)) {
+    return '无法写入存档文件（权限不足）。请确认程序对用户数据目录有写入权限，或重新运行安装程序后再试。';
+  }
+  return raw.replace(/^Error invoking remote method '[^']+':\s*(Error:\s*)?/i, '');
 }
 
 function setStatus(msg) {
@@ -1058,6 +1067,7 @@ function persistSettings(patch) {
 }
 
 let autoSaveTimer = null;
+let lastAutoSaveError = '';
 function buildCurrentSaveRecord(note = '') {
   const quest = app.quests[app.currentQuestIdx];
   const astIdx = app.stopIndices[app.stepPtr];
@@ -1093,34 +1103,63 @@ function buildCurrentSaveRecord(note = '') {
   };
 }
 
+async function commitAutoSaveAndProgress(completedQuestId = null) {
+  if (!desktop || app.currentQuestIdx < 0 || app.stepPtr < 0) return false;
+  const record = buildCurrentSaveRecord();
+  try {
+    localIndex.saves = await desktop.saveSlot('auto', record);
+    const patch = {
+      warName: app.warName,
+      lastQuestIdx: app.currentQuestIdx,
+      lastStepPtr: app.stepPtr,
+      lastQuestName: record.questName,
+      totalQuests: app.quests.length
+    };
+    if (completedQuestId !== null) {
+      patch.addCompletedQuestIds = [completedQuestId];
+    }
+    localIndex.readingProgress = await desktop.updateChapterProgress(app.warId, patch);
+    lastAutoSaveError = '';
+    return true;
+  } catch (err) {
+    const message = describeSaveError(err);
+    const firstFailure = message !== lastAutoSaveError;
+    lastAutoSaveError = message;
+    setStatus(`自动存档失败：${message}`);
+    if (firstFailure) showStageToast(`⚠️ 自动存档失败：${message}`, 'error');
+    return false;
+  }
+}
+
 function scheduleAutoSaveAndProgress(completedQuestId = null) {
   if (!desktop || app.currentQuestIdx < 0 || app.stepPtr < 0) return;
-  const record = buildCurrentSaveRecord();
   if (autoSaveTimer) clearTimeout(autoSaveTimer);
-  autoSaveTimer = setTimeout(async () => {
-    try {
-      const updatedSaves = await desktop.saveSlot('auto', record);
-      localIndex.saves = updatedSaves;
-      const patch = {
-        warName: app.warName,
-        lastQuestIdx: app.currentQuestIdx,
-        lastStepPtr: app.stepPtr,
-        lastQuestName: record.questName,
-        totalQuests: app.quests.length
-      };
-      if (completedQuestId !== null) {
-        patch.addCompletedQuestIds = [completedQuestId];
-      }
-      localIndex.readingProgress = await desktop.updateChapterProgress(app.warId, patch);
-    } catch (_) {}
+  autoSaveTimer = setTimeout(() => {
+    autoSaveTimer = null;
+    commitAutoSaveAndProgress(completedQuestId);
   }, 450);
+}
+
+async function flushAutoSaveAndProgress(completedQuestId = null) {
+  if (autoSaveTimer) {
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = null;
+  }
+  return commitAutoSaveAndProgress(completedQuestId);
 }
 
 async function performQuickSave() {
   if (!desktop || app.currentQuestIdx < 0 || app.stepPtr < 0) return;
   const record = buildCurrentSaveRecord('快速存档');
-  localIndex.saves = await desktop.saveSlot('quick', record);
-  showStageToast(`⚡ 已快速存档：${record.questName} (${record.stepPtr + 1}/${record.totalSteps})`);
+  try {
+    localIndex.saves = await desktop.saveSlot('quick', record);
+    setStatus(`已快速存档：${record.questName} (${record.stepPtr + 1}/${record.totalSteps})`);
+    showStageToast(`⚡ 已快速存档：${record.questName} (${record.stepPtr + 1}/${record.totalSteps})`);
+  } catch (err) {
+    const message = describeSaveError(err);
+    setStatus(`快速存档失败：${message}`);
+    showStageToast(`⚠️ 快速存档失败：${message}`, 'error');
+  }
 }
 
 async function performQuickLoad() {
@@ -2097,6 +2136,25 @@ function toggleFaceCompositing() {
 // ==========================================
 // 存档 / 读档 & 章节阅读进度面板
 // ==========================================
+function clearSavesError() {
+  const el = $('saves-error');
+  if (!el) return;
+  el.textContent = '';
+  el.style.display = 'none';
+}
+
+function showSavesError(message) {
+  const el = $('saves-error');
+  if (!el) {
+    setStatus(message);
+    return;
+  }
+  el.textContent = message;
+  el.style.display = 'block';
+  const body = el.closest('.modal-body');
+  if (body) body.scrollTop = 0;
+}
+
 async function openSavesModal(tab = 'slots', loadOnly = false) {
   if (desktop) {
     const [saves, prog] = await Promise.all([
@@ -2110,6 +2168,8 @@ async function openSavesModal(tab = 'slots', loadOnly = false) {
   $('saves-modal-title').textContent = loadOnly ? '读取存档' : '💾 存档管理与阅读进度';
   $('save-note-row').style.display = loadOnly ? 'none' : 'flex';
   $('btn-saves-tab-progress').style.display = loadOnly ? 'none' : '';
+  $('saves-readonly-tip').style.display = loadOnly ? 'block' : 'none';
+  clearSavesError();
   $('saves-backdrop').style.display = 'flex';
   switchSavesTab(loadOnly ? 'slots' : tab);
 }
@@ -2162,13 +2222,29 @@ function createSaveCardElement({ slotKey, badgeText, record, isSpecial = false, 
     btnSave.className = record ? '' : 'primary';
     btnSave.textContent = record ? '覆盖保存' : '保存到此';
     btnSave.addEventListener('click', async () => {
-      if (!desktop || app.currentQuestIdx < 0) return;
+      if (!desktop || app.currentQuestIdx < 0) {
+        showSavesError('当前没有可保存的游戏进度。');
+        return;
+      }
+      clearSavesError();
+      btnSave.disabled = true;
       const customNote = $('save-note-input').value.trim();
       const rec = buildCurrentSaveRecord(customNote || (record ? record.note : ''));
-      localIndex.saves = await desktop.saveSlot(slotKey, rec);
-      $('save-note-input').value = '';
-      renderSaveSlots();
-      showStageToast(`💾 已保存至 ${badgeText}`);
+      try {
+        localIndex.saves = await desktop.saveSlot(slotKey, rec);
+      } catch (err) {
+        btnSave.disabled = false;
+        showSavesError(`保存失败：${describeSaveError(err)}`);
+        return;
+      }
+      try {
+        $('save-note-input').value = '';
+        renderSaveSlots();
+        setStatus(`已保存至 ${badgeText}`);
+        showStageToast(`💾 已保存至 ${badgeText}`);
+      } catch (err) {
+        showSavesError(`存档已写入，但刷新列表失败：${describeSaveError(err)}`);
+      }
     });
     actions.appendChild(btnSave);
   }
@@ -2713,11 +2789,19 @@ async function startNewGame() {
   app.stepPtr = -1;
   app.sessionBacklog = [];
   app.lastRenderedState = null;
+  lastAutoSaveError = '';
 
   const ok = await loadWar(100, { startQuestIdx: 0, startStepPtr: 0, keepAuto: false });
   if (ok && app.currentQuestIdx >= 0) {
+    // 新游戏必须在进入场景前把自动存档切到序章，避免旧的 autoSave 继续显示。
+    const autoSaveOk = desktop ? await flushAutoSaveAndProgress() : true;
     hideTitleScreen();
-    setStatus('新游戏已开始');
+    if (autoSaveOk) {
+      setStatus('新游戏已开始');
+    } else {
+      setStatus('新游戏已开始 · 自动存档写入失败');
+      showStageToast(`⚠️ 自动存档失败：${lastAutoSaveError || '请检查数据目录写入权限'}`, 'error');
+    }
   } else {
     setTitleBusy(false, '无法加载序章。请检查网络，或确认已下载“序章：燃烧污染都市 冬木”。', 'error');
   }
@@ -2726,16 +2810,17 @@ async function startNewGame() {
 async function returnToTitle() {
   if (app.isTransitioning) return;
   stopAuto();
-  if (autoSaveTimer) {
+  let autoSaveOk = true;
+  if (desktop && app.currentQuestIdx >= 0 && app.stepPtr >= 0) {
+    autoSaveOk = await flushAutoSaveAndProgress();
+  } else if (autoSaveTimer) {
     clearTimeout(autoSaveTimer);
     autoSaveTimer = null;
   }
-  if (desktop && app.currentQuestIdx >= 0 && app.stepPtr >= 0) {
-    try {
-      localIndex.saves = await desktop.saveSlot('auto', buildCurrentSaveRecord());
-    } catch (_) {}
-  }
   showTitleScreen();
+  if (!autoSaveOk) {
+    setTitleBusy(false, `自动存档失败：${lastAutoSaveError || '请检查数据目录写入权限'}`, 'error');
+  }
 }
 
 // ==========================================

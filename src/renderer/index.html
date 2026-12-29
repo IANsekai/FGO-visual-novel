@@ -35,7 +35,7 @@
         <span class="title-menu-text"><strong>新游戏</strong><small>NEW GAME</small></span>
         <span class="title-menu-arrow" aria-hidden="true">›</span>
       </button>
-      <button id="btn-title-load" class="title-menu-btn" type="button">
+      <button id="btn-title-load" class="title-menu-btn" type="button" title="标题画面仅读取存档；进入游戏后可保存、覆盖和管理存档">
         <span class="title-menu-index">02</span>
         <span class="title-menu-text"><strong>读取存档</strong><small>LOAD GAME</small></span>
         <span class="title-menu-arrow" aria-hidden="true">›</span>
@@ -154,6 +154,10 @@
       </div>
     </div>
     <div class="modal-body">
+      <div id="saves-error" class="saves-error" role="alert" style="display:none;"></div>
+      <div id="saves-readonly-tip" class="saves-readonly-tip" style="display:none;">
+        当前位于标题画面，只能读取存档。请先点击「读取继续」进入游戏，再使用顶部「💾 存档/读档」新增、覆盖或删除存档。
+      </div>
       <div id="saves-view-slots">
         <div class="save-note-row" id="save-note-row">
           <input id="save-note-input" type="text" placeholder="可选：给本次存档加个备注（如：卡美洛高文战前、妖精国第10节）" style="flex:1;" />
