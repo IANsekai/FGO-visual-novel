@@ -2,6 +2,12 @@
 
 将 FGO 主线与活动剧情以视觉小说形态在本地阅读的 Electron 桌面客户端。
 
+## 下载安装包
+
+[**⬇️ 点击下载 Windows 安装包（FGO-VN-Setup-2.1.0.exe）**](https://github.com/IANsekai/FGO-visual-novel/releases/latest/download/FGO-VN-Setup-2.1.0.exe)
+
+点击上方链接即可直接下载（Windows 10/11 x64）。如果下载没有开始，也可以在仓库右侧的 **Releases → v2.1.0 → Assets** 中找到并下载 `FGO-VN-Setup-2.1.0.exe`。
+
 ## 普通用户：运行安装程序
 
 1. 运行获取到的 `FGO-VN-Setup-2.1.0.exe`。
