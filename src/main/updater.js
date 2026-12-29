@@ -18,9 +18,7 @@ function isAllowedUpdateFile(repoPath) {
     'README.md',
     '.gitignore',
     'start-linux.sh',
-    'start-mac.command',
-    '双击启动客户端.bat',
-    '一键打包独立EXE.bat'
+    'start-mac.command'
   ]);
   if (exactAllowed.has(clean)) return true;
   if (clean.startsWith('src/')) return true;
