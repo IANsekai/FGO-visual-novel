@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FGO 剧情视觉小说客户端 v2.2.1</title>
+  <title>FGO 剧情视觉小说客户端 v2.3.0</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body class="title-mode">
@@ -40,18 +40,29 @@
         <span class="title-menu-text"><strong>读取存档</strong><small>LOAD GAME</small></span>
         <span class="title-menu-arrow" aria-hidden="true">›</span>
       </button>
+      <button id="btn-title-chapters" class="title-menu-btn" type="button" title="直接选择想阅读的章节">
+        <span class="title-menu-index">03</span>
+        <span class="title-menu-text"><strong>章节选择</strong><small>CHAPTER SELECT</small></span>
+        <span class="title-menu-arrow" aria-hidden="true">›</span>
+      </button>
+      <button id="btn-title-update" class="title-menu-btn" type="button" title="检查客户端是否有新版本或新提交">
+        <span class="title-menu-index">04</span>
+        <span class="title-menu-text"><strong>检查更新</strong><small>CHECK FOR UPDATES</small></span>
+        <span id="title-update-dot" class="title-menu-dot" aria-hidden="true"></span>
+        <span class="title-menu-arrow" aria-hidden="true">›</span>
+      </button>
     </nav>
     <div id="title-hint" class="title-hint" aria-live="polite"></div>
   </div>
 
   <div class="title-footer" aria-hidden="true">
     <span>FATE/GRAND ORDER — VISUAL NOVEL CLIENT</span>
-    <span id="title-version">v2.2.1 · WINDOWS DESKTOP</span>
+    <span id="title-version">v2.3.0 · WINDOWS DESKTOP</span>
   </div>
 </section>
 
 <header>
-  <h1>FGO 视觉小说 <span id="app-version-label" class="app-version-label">v2.2.1</span></h1>
+  <h1>FGO 视觉小说 <span id="app-version-label" class="app-version-label">v2.3.0</span></h1>
   <select id="war-select" style="max-width: 280px;"></select>
   <input id="custom-war" type="number" placeholder="war_id" style="width: 78px;" />
   <button id="btn-load-war" class="primary">进入</button>
@@ -125,7 +136,7 @@
       <button id="btn-backlog">历史记录</button>
       <button id="btn-face-inspect">在场表情</button>
       <button id="btn-ast">AST</button>
-      <button id="btn-back-title" title="保存当前进度并返回标题画面">🏠 标题</button>
+      <button id="btn-back-title" class="gold" title="保存当前进度并返回主菜单">🏠 主菜单</button>
       <span class="progress-info" id="progress-info">0 / 0</span>
     </div>
   </section>
@@ -246,8 +257,8 @@
       <div class="upd-box" style="margin-top:12px;">
         <div class="upd-row" style="justify-content:space-between;">
           <div>
-            <div id="upd-local-info" style="font-size:13px;font-weight:600;">当前版本：v2.2.1</div>
-            <div id="upd-build-info" class="upd-build-info">安装包版本：v2.2.1</div>
+            <div id="upd-local-info" style="font-size:13px;font-weight:600;">当前版本：v2.3.0</div>
+            <div id="upd-build-info" class="upd-build-info">安装包版本：v2.3.0</div>
           </div>
           <span id="upd-mode-tag" class="source-badge">源码模式</span>
         </div>

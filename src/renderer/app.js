@@ -1029,7 +1029,7 @@ class BgmManager {
 const bgmManager = new BgmManager();
 
 // ==========================================
-// 全局应用状态 & 自动存档防抖
+// 全局应用状态 & 节点切换时自动存档
 // ==========================================
 const app = {
   warId: 101,
@@ -1066,7 +1066,6 @@ function persistSettings(patch) {
   }, 250);
 }
 
-let autoSaveTimer = null;
 let lastAutoSaveError = '';
 function buildCurrentSaveRecord(note = '') {
   const quest = app.quests[app.currentQuestIdx];
@@ -1103,9 +1102,10 @@ function buildCurrentSaveRecord(note = '') {
   };
 }
 
-async function commitAutoSaveAndProgress(completedQuestId = null) {
+async function commitAutoSaveAndProgress() {
   if (!desktop || app.currentQuestIdx < 0 || app.stepPtr < 0) return false;
   const record = buildCurrentSaveRecord();
+  persistSettings({ warId: app.warId, questIdx: app.currentQuestIdx, stepPtr: app.stepPtr });
   try {
     localIndex.saves = await desktop.saveSlot('auto', record);
     const patch = {
@@ -1113,11 +1113,9 @@ async function commitAutoSaveAndProgress(completedQuestId = null) {
       lastQuestIdx: app.currentQuestIdx,
       lastStepPtr: app.stepPtr,
       lastQuestName: record.questName,
-      totalQuests: app.quests.length
+      totalQuests: app.quests.length,
+      addCompletedQuestIds: [...app.completedQuestIds]
     };
-    if (completedQuestId !== null) {
-      patch.addCompletedQuestIds = [completedQuestId];
-    }
     localIndex.readingProgress = await desktop.updateChapterProgress(app.warId, patch);
     lastAutoSaveError = '';
     return true;
@@ -1131,21 +1129,8 @@ async function commitAutoSaveAndProgress(completedQuestId = null) {
   }
 }
 
-function scheduleAutoSaveAndProgress(completedQuestId = null) {
-  if (!desktop || app.currentQuestIdx < 0 || app.stepPtr < 0) return;
-  if (autoSaveTimer) clearTimeout(autoSaveTimer);
-  autoSaveTimer = setTimeout(() => {
-    autoSaveTimer = null;
-    commitAutoSaveAndProgress(completedQuestId);
-  }, 450);
-}
-
-async function flushAutoSaveAndProgress(completedQuestId = null) {
-  if (autoSaveTimer) {
-    clearTimeout(autoSaveTimer);
-    autoSaveTimer = null;
-  }
-  return commitAutoSaveAndProgress(completedQuestId);
+async function flushAutoSaveAndProgress() {
+  return commitAutoSaveAndProgress();
 }
 
 async function performQuickSave() {
@@ -1273,12 +1258,14 @@ async function loadWar(warId, options = {}) {
       await loadQuest(safeQuestIdx, {
         startStep: startStepPtr,
         keepAuto,
-        showSectionCard: startStepPtr === 0
+        showSectionCard: startStepPtr === 0,
+        autoSave: false
       });
     } else {
       $('speaker-name').textContent = '提示';
       $('dialogue-text').textContent = '该章节不含主线剧情关卡，请在顶部切换其他章节。';
     }
+    await commitAutoSaveAndProgress();
     return true;
   } catch (err) {
     app.isTransitioning = false;
@@ -1471,7 +1458,7 @@ function preloadNextQuest(currentIdx) {
 }
 
 async function loadQuest(questIdx, options = {}) {
-  const { startStep = 0, keepAuto = false, showSectionCard = true, direction = 1 } = options;
+  const { startStep = 0, keepAuto = false, showSectionCard = true, direction = 1, autoSave = true } = options;
   if (questIdx < 0 || questIdx >= app.quests.length) return;
   if (app.isTransitioning) return;
 
@@ -1497,7 +1484,8 @@ async function loadQuest(questIdx, options = {}) {
             startStep: direction >= 0 ? 0 : 'last',
             keepAuto,
             showSectionCard: true,
-            direction
+            direction,
+            autoSave
           });
         }
       }
@@ -1528,6 +1516,7 @@ async function loadQuest(questIdx, options = {}) {
     }
 
     goToStep(targetPtr);
+    if (autoSave) await commitAutoSaveAndProgress();
   } catch (err) {
     app.isTransitioning = false;
     setStatus(`加载小节失败: ${err.message}`);
@@ -1873,22 +1862,17 @@ function goToStep(ptr) {
     }
   }
 
-  // 如果读到本节最后一句，标记该节为已读
-  let newlyCompletedQuestId = null;
+  // 如果读到本节最后一句，标记该节为已读（不在这里写磁盘，避免每句点击都触发存档）
   if (ptr === app.stopIndices.length - 1 && app.quests[app.currentQuestIdx]) {
     const qid = app.quests[app.currentQuestIdx].id;
     if (!app.completedQuestIds.has(qid)) {
       app.completedQuestIds.add(qid);
-      newlyCompletedQuestId = qid;
       updateSidebarState(app.currentQuestIdx);
     }
   }
 
   $('progress-info').textContent =
     `第 ${app.currentQuestIdx + 1}/${app.quests.length} 节 · ${ptr + 1} / ${app.stopIndices.length} 句`;
-
-  persistSettings({ warId: app.warId, questIdx: app.currentQuestIdx, stepPtr: app.stepPtr });
-  scheduleAutoSaveAndProgress(newlyCompletedQuestId);
 }
 
 function resolveBackgroundCss(sceneId) {
@@ -2044,13 +2028,6 @@ async function nextStep(fromAuto = false) {
     const finishedQuest = app.quests[app.currentQuestIdx];
     if (finishedQuest) {
       app.completedQuestIds.add(finishedQuest.id);
-      if (desktop) {
-        desktop.updateChapterProgress(app.warId, {
-          warName: app.warName,
-          totalQuests: app.quests.length,
-          addCompletedQuestIds: [finishedQuest.id]
-        }).then((all) => { localIndex.readingProgress = all; }).catch(() => {});
-      }
     }
     const keepAuto = Boolean(app.autoTimer);
     await loadQuest(app.currentQuestIdx + 1, {
@@ -2293,7 +2270,7 @@ function renderSaveSlots() {
 
   specialGrid.appendChild(createSaveCardElement({
     slotKey: 'auto',
-    badgeText: '🔄 自动存档（实时）',
+    badgeText: '🔄 自动存档（切章/切节时）',
     record: localIndex.saves.autoSave,
     isSpecial: true,
     allowSave: false
@@ -2732,18 +2709,20 @@ function refreshTitleScreen() {
   const anySave = hasAnySave();
   $('btn-title-new').disabled = titleBusy;
   $('btn-title-load').disabled = titleBusy || !anySave;
+  $('btn-title-chapters').disabled = titleBusy;
+  $('btn-title-update').disabled = titleBusy;
   hint.classList.toggle('is-loading', titleBusy);
   hint.classList.toggle('is-error', titleNoticeTone === 'error');
 
   if (titleNotice) {
     hint.textContent = titleNotice;
   } else if (!anySave) {
-    hint.textContent = '未检测到存档，请从“新游戏”开始故事。';
+    hint.textContent = '未检测到存档，请从“新游戏”或“章节选择”开始故事。';
   } else {
     const latest = getLatestSaveRecord();
     hint.textContent = latest && latest.questName
       ? `检测到存档：${latest.questName} · 第 ${(latest.questIdx || 0) + 1} 节`
-      : '请选择“新游戏”或“读取存档”。';
+      : '请选择“新游戏”、“读取存档”或“章节选择”。';
   }
 }
 
@@ -2778,10 +2757,12 @@ function hideTitleScreen() {
   setGameUiInert(false);
 }
 
-async function startNewGame() {
+async function startGameFromTitle(warId, startQuestIdx = 0, startStepPtr = 0, successText = '') {
   if (app.isTransitioning || !app.isTitleVisible) return;
   bgmManager.unlockOnGesture();
-  setTitleBusy(true, '正在载入序章…');
+  const chapter = localIndex.warCatalog.find((item) => Number(item.id) === Number(warId));
+  const chapterLabel = chapter ? (chapter.name || chapter.longName || `war ${warId}`) : `war ${warId}`;
+  setTitleBusy(true, `正在载入「${chapterLabel}」…`);
   app.quests = [];
   app.currentQuestIdx = -1;
   app.ast = [];
@@ -2791,20 +2772,88 @@ async function startNewGame() {
   app.lastRenderedState = null;
   lastAutoSaveError = '';
 
-  const ok = await loadWar(100, { startQuestIdx: 0, startStepPtr: 0, keepAuto: false });
+  const ok = await loadWar(warId, { startQuestIdx, startStepPtr, keepAuto: false });
   if (ok && app.currentQuestIdx >= 0) {
-    // 新游戏必须在进入场景前把自动存档切到序章，避免旧的 autoSave 继续显示。
-    const autoSaveOk = desktop ? await flushAutoSaveAndProgress() : true;
+    // loadWar 在加载完成后已经写入自动存档，这里只检查写入状态。
+    const autoSaveOk = desktop ? !lastAutoSaveError : true;
     hideTitleScreen();
     if (autoSaveOk) {
-      setStatus('新游戏已开始');
+      setStatus(successText || `已进入：${app.warName}`);
     } else {
-      setStatus('新游戏已开始 · 自动存档写入失败');
+      setStatus(`${successText || '已进入游戏'} · 自动存档写入失败`);
       showStageToast(`⚠️ 自动存档失败：${lastAutoSaveError || '请检查数据目录写入权限'}`, 'error');
     }
   } else {
-    setTitleBusy(false, '无法加载序章。请检查网络，或确认已下载“序章：燃烧污染都市 冬木”。', 'error');
+    setTitleBusy(false, `无法加载章节「${chapterLabel}」。请检查网络，或确认该章节已下载。`, 'error');
   }
+}
+
+async function startNewGame() {
+  return startGameFromTitle(100, 0, 0, '新游戏已开始');
+}
+
+function renderChapterPickerGroup(title, chapters) {
+  if (chapters.length === 0) return '';
+  const cards = chapters.map((chapter) => {
+    const warId = Number(chapter.id);
+    const progress = localIndex.readingProgress[String(warId)];
+    const downloaded = isChapterDownloaded(warId);
+    const completed = progress && Array.isArray(progress.completedQuestIds) ? progress.completedQuestIds.length : 0;
+    const total = progress && progress.totalQuests ? progress.totalQuests : 0;
+    const progressText = progress
+      ? `上次读到：第 ${(progress.lastQuestIdx || 0) + 1} 节${progress.lastQuestName ? `「${escapeHtml(progress.lastQuestName)}」` : ''}`
+      : '尚无阅读进度';
+    const badge = downloaded
+      ? '<span class="chapter-picker-badge offline">已离线</span>'
+      : '<span class="chapter-picker-badge">在线可读</span>';
+    const actions = progress
+      ? `<button class="primary" data-chapter-action="resume" data-war-id="${warId}">继续阅读</button>
+         <button data-chapter-action="start" data-war-id="${warId}">从头开始</button>`
+      : `<button class="primary" data-chapter-action="start" data-war-id="${warId}">开始阅读</button>`;
+    return `
+      <div class="chapter-picker-card">
+        <div class="chapter-picker-head">
+          <div>
+            <div class="chapter-picker-name">${escapeHtml(chapter.longName || chapter.name || `War ${warId}`)}</div>
+            <div class="chapter-picker-id">war_id ${warId}</div>
+          </div>
+          ${badge}
+        </div>
+        <div class="chapter-picker-meta">${progressText}${completed && total ? ` · 已完成 ${completed}/${total} 节` : ''}</div>
+        <div class="chapter-picker-actions">${actions}</div>
+      </div>`;
+  }).join('');
+  return `<section class="chapter-picker-group">
+    <div class="chapter-picker-group-title">${escapeHtml(title)}</div>
+    <div class="chapter-picker-grid">${cards}</div>
+  </section>`;
+}
+
+function openChapterPicker() {
+  if (app.isTransitioning) return;
+  const mains = localIndex.warCatalog.filter((item) => item.isMain);
+  const others = localIndex.warCatalog.filter((item) => !item.isMain);
+  const html = `
+    <div class="chapter-picker">
+      <div class="chapter-picker-tip">选择章节开始阅读；有阅读记录的章节可以继续上次进度，也可以从头开始。</div>
+      ${renderChapterPickerGroup(`主线剧情（${mains.length} 章）`, mains)}
+      ${renderChapterPickerGroup(`活动与支线（${others.length} 个）`, others)}
+      ${mains.length === 0 && others.length === 0 ? '<div class="chapter-picker-empty">暂无可用章节。</div>' : ''}
+    </div>`;
+  openModal('📖 章节选择', html);
+  $('modal-body').querySelectorAll('[data-chapter-action]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const warId = Number(btn.dataset.warId);
+      const resume = btn.dataset.chapterAction === 'resume';
+      const progress = localIndex.readingProgress[String(warId)];
+      $('modal-backdrop').style.display = 'none';
+      startGameFromTitle(
+        warId,
+        resume ? (progress && progress.lastQuestIdx) || 0 : 0,
+        resume ? (progress && progress.lastStepPtr) || 0 : 0
+      );
+    });
+  });
 }
 
 async function returnToTitle() {
@@ -2813,9 +2862,6 @@ async function returnToTitle() {
   let autoSaveOk = true;
   if (desktop && app.currentQuestIdx >= 0 && app.stepPtr >= 0) {
     autoSaveOk = await flushAutoSaveAndProgress();
-  } else if (autoSaveTimer) {
-    clearTimeout(autoSaveTimer);
-    autoSaveTimer = null;
   }
   showTitleScreen();
   if (!autoSaveOk) {
@@ -2845,6 +2891,11 @@ $('master-name').addEventListener('change', (e) => {
 $('btn-title-new').addEventListener('click', startNewGame);
 $('btn-title-load').addEventListener('click', () => {
   if (hasAnySave()) openSavesModal('slots', true);
+});
+$('btn-title-chapters').addEventListener('click', openChapterPicker);
+$('btn-title-update').addEventListener('click', async () => {
+  await openUpdaterModal();
+  await runCheckUpdate(false);
 });
 $('btn-back-title').addEventListener('click', returnToTitle);
 $('btn-open-saves').addEventListener('click', () => openSavesModal('slots'));
@@ -2962,7 +3013,9 @@ window.addEventListener('keydown', (e) => {
   // 标题画面只保留菜单和存档弹窗的键盘操作，避免空格/回车/快捷键误触剧情。
   if (app.isTitleVisible) {
     if (e.code === 'Escape') {
+      $('modal-backdrop').style.display = 'none';
       $('saves-backdrop').style.display = 'none';
+      $('updater-backdrop').style.display = 'none';
     }
     return;
   }
@@ -3120,11 +3173,11 @@ function shortSha(sha) {
 
 function formatBuildVersion(version, sha) {
   const short = shortSha(sha);
-  return `v${version || '2.2.1'}${short ? ` (${short})` : ''}`;
+  return `v${version || '2.3.0'}${short ? ` (${short})` : ''}`;
 }
 
 function applyVersionInfo(cfg) {
-  const version = (cfg && cfg.currentVersion) || '2.2.1';
+  const version = (cfg && cfg.currentVersion) || '2.3.0';
   const sha = cfg && (cfg.currentSha || cfg.installedSha || cfg.bundledSha);
   const label = formatBuildVersion(version, sha);
   const footer = $('title-version');
@@ -3133,6 +3186,12 @@ function applyVersionInfo(cfg) {
   if (header) header.textContent = label;
   if (header) header.title = cfg && cfg.buildDate ? `安装包构建时间：${formatDateTime(cfg.buildDate)}` : '';
   document.title = `FGO 剧情视觉小说客户端 ${label}`;
+}
+
+function setUpdateIndicators(visible) {
+  $('update-dot').classList.toggle('show', visible);
+  const titleDot = $('title-update-dot');
+  if (titleDot) titleDot.classList.toggle('show', visible);
 }
 
 async function openUpdaterModal() {
@@ -3169,7 +3228,7 @@ function renderUpdateCheckResult(info) {
   const localLabel = formatBuildVersion(info.currentVersion, info.localSha);
   const remoteLabel = formatBuildVersion(info.remoteVersion, info.remoteSha || info.remoteShortSha);
   if (info.hasUpdate) {
-    $('update-dot').classList.add('show');
+    setUpdateIndicators(true);
     const heading = info.versionNewer
       ? `🎉 发现新版本：${escapeHtml(remoteLabel)}`
       : `🎉 发现新的构建：${escapeHtml(remoteLabel)}`;
@@ -3182,7 +3241,7 @@ function renderUpdateCheckResult(info) {
     applyBtn.disabled = false;
     applyBtn.textContent = '⬇️ 立即拉取更新';
   } else {
-    $('update-dot').classList.remove('show');
+    setUpdateIndicators(false);
     box.innerHTML = `
       <div style="color:#8cc4ff;font-weight:600;margin-bottom:4px;">✅ 未发现可更新版本</div>
       <div>当前运行：${escapeHtml(localLabel)} · 远程分支：${escapeHtml(remoteLabel)}</div>
@@ -3211,13 +3270,13 @@ async function runCheckUpdate(silent = false) {
     const info = await desktop.checkUpdate(repo, branch);
     updaterState.lastCheck = info;
     if (info.hasUpdate) {
-      $('update-dot').classList.add('show');
+      setUpdateIndicators(true);
       if (silent) {
         const label = formatBuildVersion(info.remoteVersion, info.remoteSha || info.remoteShortSha);
         showStageToast(`🎉 检测到 GitHub 新${info.versionNewer ? '版本' : '构建'} (${label})，点击顶部「🔄 更新」拉取`);
       }
     } else {
-      $('update-dot').classList.remove('show');
+      setUpdateIndicators(false);
     }
     if (!silent || $('updater-backdrop').style.display === 'flex') {
       renderUpdateCheckResult(info);
@@ -3254,7 +3313,7 @@ async function runApplyUpdate() {
       remoteSha: check ? check.remoteSha : null,
       remoteVersion: check ? check.remoteVersion : null
     });
-    $('update-dot').classList.remove('show');
+    setUpdateIndicators(false);
     $('btn-upd-relaunch').style.display = 'inline-block';
     let extraNote = '';
     if (res.isPackaged && res.skippedMainChanges) {

@@ -593,6 +593,56 @@ pre.ast-dump { font-size: 12px; color: #c7d4ee; white-space: pre-wrap; word-brea
   line-height: 1.6;
   white-space: pre-wrap;
 }
+.chapter-picker-tip {
+  margin-bottom: 14px;
+  padding: 9px 12px;
+  border: 1px solid #3b5b86;
+  border-radius: 6px;
+  background: #101d31;
+  color: #b9d5ff;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.chapter-picker-group + .chapter-picker-group { margin-top: 18px; }
+.chapter-picker-group-title {
+  margin-bottom: 8px;
+  color: var(--gold);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.chapter-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 10px;
+}
+.chapter-picker-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  padding: 12px 13px;
+  background: #111520;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.chapter-picker-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.chapter-picker-name { font-size: 14px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.chapter-picker-id { margin-top: 3px; color: var(--text-muted); font-family: Consolas, "SFMono-Regular", monospace; font-size: 11px; }
+.chapter-picker-badge {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid #2c5b3e;
+  border-radius: 10px;
+  background: #13281b;
+  color: #96f0b6;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.chapter-picker-badge.offline { border-color: #6a5526; background: #241d0f; color: #f6d57a; }
+.chapter-picker-meta { color: var(--text-muted); font-size: 12px; line-height: 1.6; }
+.chapter-picker-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; }
+.chapter-picker-empty { padding: 14px; color: var(--text-muted); }
 
 .progress-card {
   background: #111520;
@@ -913,6 +963,16 @@ pre.ast-dump { font-size: 12px; color: #c7d4ee; white-space: pre-wrap; word-brea
 }
 .title-menu-btn:hover .title-menu-arrow,
 .title-menu-btn:focus-visible .title-menu-arrow { transform: translateX(4px); color: #ffe7a0; }
+.title-menu-dot {
+  display: none;
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 12px rgba(230, 194, 107, 0.9);
+}
+.title-menu-dot.show { display: block; }
 .title-hint {
   display: flex;
   align-items: center;

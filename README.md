@@ -4,13 +4,13 @@
 
 ## 下载安装包
 
-[**⬇️ 点击下载 Windows 安装包（FGO-VN-Setup-2.2.1.exe）**](https://github.com/IANsekai/FGO-visual-novel/releases/latest/download/FGO-VN-Setup-2.2.1.exe)
+[**⬇️ 点击下载 Windows 安装包（FGO-VN-Setup-2.3.0.exe）**](https://github.com/IANsekai/FGO-visual-novel/releases/latest/download/FGO-VN-Setup-2.3.0.exe)
 
-点击上方链接即可直接下载（Windows 10/11 x64）。如果下载没有开始，也可以在仓库右侧的 **Releases → v2.2.1 → Assets** 中找到并下载 `FGO-VN-Setup-2.2.1.exe`。
+点击上方链接即可直接下载（Windows 10/11 x64）。如果下载没有开始，也可以在仓库右侧的 **Releases → v2.3.0 → Assets** 中找到并下载 `FGO-VN-Setup-2.3.0.exe`。
 
 ## 普通用户：运行安装程序
 
-1. 运行获取到的 `FGO-VN-Setup-2.2.1.exe`。
+1. 运行获取到的 `FGO-VN-Setup-2.3.0.exe`。
 2. 按向导选择安装位置，等待安装完成后客户端会自动启动，并创建桌面与开始菜单快捷方式。
 3. 以后从桌面或开始菜单打开「FGO 剧情视觉小说」即可使用。
 
@@ -21,6 +21,12 @@
 > 安装包当前未做代码签名，Windows SmartScreen 可能提示“未知发布者”。选择“更多信息 → 仍要运行”即可。
 >
 > 如果客户端提示“无法写入存档文件（权限不足）”，请检查 `%APPDATA%\fgo-vn-desktop\data` 的写入权限，并确认启动的是安装后的客户端，而不是位于受限目录中的未安装文件。
+
+## 主菜单与存档
+
+- 标题主菜单提供「新游戏」「读取存档」「章节选择」「检查更新」；章节选择支持继续已有阅读进度或从头开始。
+- 游戏过程中的「🏠 主菜单」按钮会先保存当前阅读位置，再返回标题画面。
+- 自动存档不再逐句点击写入，而是在开始游戏、切换章节/小节、返回主菜单以及手动保存时写入；逐句阅读期间只在内存中保存当前显示位置。
 
 ## 便携版
 
@@ -59,5 +65,5 @@ npm run build:win
 
 ## 版本
 
-- 当前版本：`2.2.1`
+- 当前版本：`2.3.0`
 - 源码入口：`src/main/main.js`

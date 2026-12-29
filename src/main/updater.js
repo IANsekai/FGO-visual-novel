@@ -6,7 +6,7 @@ const { app, net } = require('electron');
 
 const DEFAULT_REPO = 'IANsekai/FGO-visual-novel';
 const DEFAULT_BRANCH = 'main';
-const FALLBACK_VERSION = '2.2.1';
+const FALLBACK_VERSION = '2.3.0';
 
 // 允许被 GitHub 更新器覆盖的源码路径白名单（绝对不触碰 data/、node_modules/、dist/、.git/）
 function isAllowedUpdateFile(repoPath) {
