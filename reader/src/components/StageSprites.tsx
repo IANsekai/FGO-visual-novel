@@ -92,7 +92,10 @@ function getCharacterFaceAlignment(
   if (cached) return cached;
   let result = ZERO_CHARACTER_FACE_ALIGNMENT;
   try {
-    const range = Math.max(16, Math.round(faceRegion.width / 16));
+    // Some CN merged sheets shift their face cells by more than 16px
+    // (3046001 is 24px up). Keep the search wide enough for those assets; the
+    // strict error-improvement check still rejects ordinary expression changes.
+    const range = 32;
     const baseX = metadata.faceX - range;
     const baseY = metadata.faceY - range;
     const baseWidth = faceRegion.width + range * 2;
