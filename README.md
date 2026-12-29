@@ -4,13 +4,13 @@
 
 ## 下载安装包
 
-[**⬇️ 点击下载 Windows 安装包（FGO-VN-Setup-2.8.1.exe）**](https://github.com/IANsekai/FGO-visual-novel/releases/latest/download/FGO-VN-Setup-2.8.1.exe)
+[**⬇️ 点击下载 Windows 安装包（FGO-VN-Setup-1.0.0.exe）**](https://github.com/IANsekai/FGO-visual-novel/releases/latest/download/FGO-VN-Setup-1.0.0.exe)
 
-点击上方链接即可直接下载（Windows 10/11 x64）。如果下载没有开始，也可以在仓库右侧的 **Releases → v2.8.1 → Assets** 中找到并下载 `FGO-VN-Setup-2.8.1.exe`。
+点击上方链接即可直接下载（Windows 10/11 x64）。如果下载没有开始，也可以在仓库右侧的 **Releases → v1.0.0 → Assets** 中找到并下载 `FGO-VN-Setup-1.0.0.exe`。
 
 ## 普通用户：运行安装程序
 
-1. 运行获取到的 `FGO-VN-Setup-2.8.1.exe`。
+1. 运行获取到的 `FGO-VN-Setup-1.0.0.exe`。
 2. 按向导选择安装位置，等待安装完成后客户端会自动启动，并创建桌面与开始菜单快捷方式。
 3. 以后从桌面或开始菜单打开「FGO 剧情视觉小说」即可使用。
 
@@ -89,7 +89,7 @@ npm run build:win
 
 ## 版本
 
-- 当前版本：`2.8.1`
+- 当前版本：`1.0.0`
 - 源码入口：`src/main/main.js`
 
 ## 数据来源

@@ -1,7 +1,7 @@
 {
   "name": "fgo-vn-desktop",
-  "version": "2.8.1",
-  "description": "FGO 剧情视觉小说离线桌面客户端 v2.8.1（修复阅读器 HUD、子层生命周期、CG 定位与存档入口）",
+  "version": "1.0.0",
+  "description": "FGO 剧情视觉小说离线桌面客户端 v1.0.0（修复阅读器 HUD、子层生命周期、CG 定位与存档入口）",
   "license": "AGPL-3.0-only",
   "author": "FGO visual novel contributors (contains AGPL-3.0-only code from SkyDream01/FGO_Reader)",
   "main": "src/main/main.js",
