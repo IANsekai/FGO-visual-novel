@@ -165,7 +165,9 @@ function mergeWarCatalog(remoteList) {
     }
   }
 
-  const all = [...byId.values()];
+  // Atlas 的目录数据还包含 11000/40201 等章节分组占位项，它们不是可阅读章节。
+  // 只保留真正的剧情章节，避免出现两个同名“终章”而误点到 0 关卡的占位项。
+  const all = [...byId.values()].filter((chapter) => Number(chapter.id) < 10000);
   const mains = all.filter((c) => c.isMain).sort((a, b) => a.id - b.id);
   const events = all.filter((c) => !c.isMain).sort((a, b) => b.id - a.id);
   localIndex.warCatalog = [...mains, ...events];
@@ -3234,11 +3236,13 @@ async function bootstrap() {
   updateBatchUi();
   bgmManager.loadCatalog();
 
-  // 如果尚未本地缓存过全服目录且未开纯离线，后台静默拉取一次全服章节目录
-  if (desktop && !localIndex.offlineOnly && localIndex.warCatalog.length <= DEFAULT_MAIN_CHAPTERS.length) {
+  // 每次启动都在后台刷新一次全服目录（纯离线模式下跳过），
+  // 避免旧缓存导致新章节（例如“终章”）永远不出现。
+  if (desktop && !localIndex.offlineOnly) {
     desktop.syncWarCatalog().then((list) => {
       mergeWarCatalog(list);
       refreshChapterSelectLabels();
+      if ($('dm-backdrop').style.display === 'flex') renderDownloadManager();
     }).catch(() => {});
   }
 
@@ -3260,11 +3264,11 @@ function shortSha(sha) {
 
 function formatBuildVersion(version, sha) {
   const short = shortSha(sha);
-  return `v${version || '2.5.0'}${short ? ` (${short})` : ''}`;
+  return `v${version || '2.5.1'}${short ? ` (${short})` : ''}`;
 }
 
 function applyVersionInfo(cfg) {
-  const version = (cfg && cfg.currentVersion) || '2.5.0';
+  const version = (cfg && cfg.currentVersion) || '2.5.1';
   const sha = cfg && (cfg.currentSha || cfg.installedSha || cfg.bundledSha);
   const label = formatBuildVersion(version, sha);
   const footer = $('title-version');

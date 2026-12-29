@@ -4,13 +4,13 @@
 
 ## 下载安装包
 
-[**⬇️ 点击下载 Windows 安装包（FGO-VN-Setup-2.5.0.exe）**](https://github.com/IANsekai/FGO-visual-novel/releases/latest/download/FGO-VN-Setup-2.5.0.exe)
+[**⬇️ 点击下载 Windows 安装包（FGO-VN-Setup-2.5.1.exe）**](https://github.com/IANsekai/FGO-visual-novel/releases/latest/download/FGO-VN-Setup-2.5.1.exe)
 
-点击上方链接即可直接下载（Windows 10/11 x64）。如果下载没有开始，也可以在仓库右侧的 **Releases → v2.5.0 → Assets** 中找到并下载 `FGO-VN-Setup-2.5.0.exe`。
+点击上方链接即可直接下载（Windows 10/11 x64）。如果下载没有开始，也可以在仓库右侧的 **Releases → v2.5.1 → Assets** 中找到并下载 `FGO-VN-Setup-2.5.1.exe`。
 
 ## 普通用户：运行安装程序
 
-1. 运行获取到的 `FGO-VN-Setup-2.5.0.exe`。
+1. 运行获取到的 `FGO-VN-Setup-2.5.1.exe`。
 2. 按向导选择安装位置，等待安装完成后客户端会自动启动，并创建桌面与开始菜单快捷方式。
 3. 以后从桌面或开始菜单打开「FGO 剧情视觉小说」即可使用。
 
@@ -66,5 +66,15 @@ npm run build:win
 
 ## 版本
 
-- 当前版本：`2.5.0`
+- 当前版本：`2.5.1`
 - 源码入口：`src/main/main.js`
+
+## 数据来源
+
+- 客户端代码与在线更新仓库：[IANsekai/FGO-visual-novel](https://github.com/IANsekai/FGO-visual-novel)
+- 章节目录、剧本文字、立绘、背景与 BGM：Atlas Academy 的 CN API，不是从 GitHub 仓库直接拉取剧情。
+  - 章节目录：`https://api.atlasacademy.io/export/CN/basic_war.json`
+  - 章节/剧本详情：`https://api.atlasacademy.io/nice/CN`
+  - 资源文件：`https://static.atlasacademy.io/CN`
+  - Atlas Academy API 项目：[atlasacademy/fgo-game-data-api](https://github.com/atlasacademy/fgo-game-data-api)
+- 客户端每次启动都会在后台刷新一次章节目录；也可以在「资源管理」中手动点击「拉取全服所有章节」。
