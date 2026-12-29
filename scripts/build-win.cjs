@@ -6,6 +6,21 @@ const { execFileSync, spawnSync } = require('child_process');
 const root = path.resolve(__dirname, '..');
 const target = process.argv[2] || 'nsis';
 
+// The story renderer is a self-contained AGPL bundle. Rebuild it before every
+// packaging run so the installer can never carry a stale reader.
+const readerBuild = spawnSync(
+  process.execPath,
+  [path.join(root, 'node_modules', 'vite', 'bin', 'vite.js'), 'build', '--config', 'reader/vite.config.ts'],
+  { cwd: root, stdio: 'inherit', env: process.env }
+);
+if (readerBuild.error) {
+  console.error(readerBuild.error);
+  process.exit(1);
+}
+if (readerBuild.status !== 0) {
+  process.exit(typeof readerBuild.status === 'number' ? readerBuild.status : 1);
+}
+
 let gitHead = String(process.env.GITHUB_SHA || '').trim();
 if (!gitHead) {
   try {

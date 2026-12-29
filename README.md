@@ -4,13 +4,13 @@
 
 ## 下载安装包
 
-[**⬇️ 点击下载 Windows 安装包（FGO-VN-Setup-2.7.1.exe）**](https://github.com/IANsekai/FGO-visual-novel/releases/latest/download/FGO-VN-Setup-2.7.1.exe)
+[**⬇️ 点击下载 Windows 安装包（FGO-VN-Setup-2.8.0.exe）**](https://github.com/IANsekai/FGO-visual-novel/releases/latest/download/FGO-VN-Setup-2.8.0.exe)
 
-点击上方链接即可直接下载（Windows 10/11 x64）。如果下载没有开始，也可以在仓库右侧的 **Releases → v2.7.1 → Assets** 中找到并下载 `FGO-VN-Setup-2.7.1.exe`。
+点击上方链接即可直接下载（Windows 10/11 x64）。如果下载没有开始，也可以在仓库右侧的 **Releases → v2.8.0 → Assets** 中找到并下载 `FGO-VN-Setup-2.8.0.exe`。
 
 ## 普通用户：运行安装程序
 
-1. 运行获取到的 `FGO-VN-Setup-2.7.1.exe`。
+1. 运行获取到的 `FGO-VN-Setup-2.8.0.exe`。
 2. 按向导选择安装位置，等待安装完成后客户端会自动启动，并创建桌面与开始菜单快捷方式。
 3. 以后从桌面或开始菜单打开「FGO 剧情视觉小说」即可使用。
 
@@ -28,7 +28,9 @@
 - 资源管理可把章节所需的剧本文字、背景、立绘、特殊背景/CG 图层、剧情动画和 BGM 下载到本地；支持单章、勾选、全部主线批量下载、补全校验与删除离线资源。阅读时优先使用本地文件，减少在线加载延迟，也可开启纯离线模式。
 - 离线资源默认保存到 `D:\FGO-VN-Data`，可在资源管理里选择任意空文件夹作为新的资源目录。迁移只移动剧本、媒体、章节数据与下载清单，不会改动存档、设置和阅读进度；如果目标磁盘不可用，程序会给出提示并保留原来的资源路径配置。重定向的浏览器缓存在资源目录所在磁盘的 `FGO-VN-Cache` 中，重启后随新的资源磁盘位置生效。
 - 客户端支持脚本中的 `movie` / `criMovie` 过场动画：自动播放，播完后继续剧情；可跳过动画会提供跳过按钮，不可跳过的重要演出会保持播放，离线资源缺失或加载失败时会明确提示。
-- 客户端支持脚本中的 `sceneSet` 分层背景、`imageSet` CG/切镜图以及对应的淡入淡出、缩放和层级控制；没有独立子镜头画面的脚本会把特殊图层绘制到主舞台，避免特殊场景整屏丢失。
+- 阅读内核已替换为基于 AGPL-3.0-only 的开源 `FGO_Reader` ADV 引擎：支持真实时间轴、`charaMoveEase`/`charaMoveScaleEase` 缓动、`charaDepth`/`charaScale`/`charaRoll`、`sceneSet` 与 `imageSet` 独立图层、`charaFadein` 位置参数、子层/子镜头、相机、遮罩、转场和进度条。终章第 9 节不再把特殊背景压成静态 CSS，第 6 节过场动画与第 9 节 `talk_mov376` 仍按小节对应。
+- 修复了上游引擎对 `[skip true]` 的误读：该指令只表示“允许跳过”，不再导致剧情未经点击就自动越过未读对白。工具栏的跳读按钮会遵循脚本中的跳过许可。
+- 阅读引擎会优先使用 D 盘资源目录里的背景、特殊图层、立绘合并图、影片和 BGM；缺少的资源才按当前网络模式请求 Atlas。
 - 章节内的小节按 `quest.priority` 从高到低排序，而不是按地图 `spots` 或 quest id 排序；标题会清理 `[dl:...]` 等游戏标记（例如第 5 节恢复为 `Ø.`），带 `branch` 的同剧本重复项不会重复列出。终章等结构明确的章节会按官方小节号显示，前情提要与附属战单独标记并排除在正式节数之外；旧存档和阅读进度通过 `questId` 自动迁移，终章第 9 节为「异闻带宇宙」。
 - 游戏过程中的「🏠 主菜单」按钮会先保存当前阅读位置，再返回标题画面。
 - 自动存档不再逐句点击写入，而是在开始游戏、切换章节/小节、返回主菜单以及手动保存时写入；逐句阅读期间只在内存中保存当前显示位置。
@@ -39,11 +41,17 @@
 
 ## 源码开发
 
-需要 Node.js 18+。
+需要 Node.js 20.19+（推荐 22.12+）。
 
 ```bash
 npm ci
 npm start
+```
+
+`npm start` 会先运行 `npm run build:reader`，把 `reader/src/` 中的 ADV 引擎打包到 `src/renderer/reader/engine.js`。修改引擎或桥接层后可单独运行：
+
+```bash
+npm run build:reader
 ```
 
 旧的批处理启动/打包脚本已移除；开发和构建统一使用 npm 命令。
@@ -71,7 +79,7 @@ npm run build:win
 
 ## 版本
 
-- 当前版本：`2.7.1`
+- 当前版本：`2.8.0`
 - 源码入口：`src/main/main.js`
 
 ## 数据来源
@@ -83,3 +91,7 @@ npm run build:win
   - 资源文件：`https://static.atlasacademy.io/CN`
   - Atlas Academy API 项目：[atlasacademy/fgo-game-data-api](https://github.com/atlasacademy/fgo-game-data-api)
 - 客户端每次启动都会在后台刷新一次章节目录；也可以在「资源管理」中手动点击「拉取全服所有章节」。
+
+## 许可证与第三方代码
+
+从本版本起，整个项目按 **GNU Affero General Public License v3.0 only（AGPL-3.0-only）** 发布。阅读渲染器基于 [SkyDream01/FGO_Reader](https://github.com/SkyDream01/FGO_Reader)（AGPL-3.0-only，集成提交 `5a8e587`），其 ADV 编译器、执行器、时间轴、舞台合成和音频通道源码保留在 [`reader/src/`](./reader/src/)；本项目对其进行了 Windows 桌面接入、D 盘资源映射、旧存档桥接和跳过语义修复。详细归属与修改说明见 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)，完整许可证见 [`LICENSE`](./LICENSE)。

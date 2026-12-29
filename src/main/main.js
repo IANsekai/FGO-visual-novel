@@ -434,7 +434,7 @@ function createWindow() {
     minHeight: 700,
     backgroundColor: '#0f1117',
     autoHideMenuBar: true,
-    title: 'FGO 剧情视觉小说客户端 v2.7.1',
+    title: 'FGO 剧情视觉小说客户端 v2.8.0',
     webPreferences: {
       preload: path.join(__dirname, '..', 'preload', 'preload.js'),
       contextIsolation: true,

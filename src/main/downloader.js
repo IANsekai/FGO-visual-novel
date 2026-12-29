@@ -418,6 +418,17 @@ class ChapterDownloader {
             `${ASSET_JP}/Back/back${sceneId}.png`
           ]
         });
+        // enableFullScreen scenes use the 1344×626 variant on the ADV stage.
+        // Keep the standard image as a fallback and download the wide variant
+        // too so full-screen framing matches the engine when offline.
+        assetJobs.push({
+          label: `全屏背景 back${sceneId}_1344_626.png`,
+          relPath: `assets/Back/back${sceneId}_1344_626.png`,
+          urls: [
+            `${ASSET_CN}/Back/back${sceneId}_1344_626.png`,
+            `${ASSET_JP}/Back/back${sceneId}_1344_626.png`
+          ]
+        });
       }
 
       for (const assetId of allCharas) {

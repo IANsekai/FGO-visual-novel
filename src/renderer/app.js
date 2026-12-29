@@ -195,6 +195,79 @@ function getLocalAssetUrl(relUnderAssets) {
   return `${LOCAL_BASE}/assets/${relUnderAssets}`;
 }
 
+/**
+ * FGO_Reader consumes resource IDs, while our D-drive store keeps the same
+ * relative layout as Atlas (Back/back*.png, CharaFigure/<id>/<id>_merged.png,
+ * Image/<name>/<name>.png, Bgm/<track>.mp3, Movie/<name>.mp4). Build its
+ * package map directly from the local asset index so the new renderer prefers
+ * D-drive files and only falls back to Atlas when a resource is absent.
+ */
+function buildReaderAssetUrls() {
+  const maps = {
+    backgrounds: {},
+    characters: {},
+    bgm: {},
+    images: {},
+    sounds: {},
+    movies: {}
+  };
+  const put = (group, key, url) => {
+    if (key && url && !maps[group][key]) maps[group][key] = url;
+  };
+  const assetUrl = (rel) => `${LOCAL_BASE}/assets/${rel.split('/').map(encodeURIComponent).join('/')}`;
+
+  for (const rel of localIndex.assetSet || []) {
+    const url = assetUrl(rel);
+    let m;
+    if ((m = /^Back\/back([^/]+?)(_1344_626)?\.png$/i.exec(rel))) {
+      const id = m[1];
+      const fullScreen = Boolean(m[2]);
+      for (const variant of new Set([id, String(Number(id)), id.padStart(5, '0')])) {
+        if (fullScreen) {
+          put('backgrounds', `${variant}__fs`, url);
+        } else {
+          put('backgrounds', variant, url);
+          put('backgrounds', `back${variant}`, url);
+        }
+      }
+      continue;
+    }
+    if ((m = /^CharaFigure\/(.+)\/[^/]+_merged\.png$/i.exec(rel))) {
+      put('characters', m[1], url);
+      continue;
+    }
+    if ((m = /^Image\/(.+)\/([^/]+)\.(png|jpe?g|webp)$/i.exec(rel))) {
+      if (m[2] === m[1].split('/').pop()) {
+        put('images', m[1], url);
+        put('images', `${m[1]}/${m[2]}`, url);
+      }
+      continue;
+    }
+    if ((m = /^Image\/([^/]+)\.(png|jpe?g|webp)$/i.exec(rel))) {
+      put('images', m[1], url);
+      continue;
+    }
+    if ((m = /^Bgm\/([^/]+)\.(mp3|ogg|wav|m4a)$/i.exec(rel))) {
+      const track = m[1];
+      put('bgm', track, url);
+      put('bgm', track.toUpperCase(), url);
+      const meta = bgmManager.getTrackMeta(track);
+      if (meta && meta.fileName) put('bgm', meta.fileName, url);
+      continue;
+    }
+    if ((m = /^Movie\/([^/]+)\.(mp4|webm|mov)$/i.exec(rel))) {
+      put('movies', m[1], url);
+      put('movies', `Movie/${m[1]}`, url);
+      continue;
+    }
+    if ((m = /^Se\/([^/]+)\.(mp3|ogg|wav|m4a)$/i.exec(rel))) {
+      put('sounds', m[1], url);
+      put('sounds', `Se/${m[1]}`, url);
+    }
+  }
+  return maps;
+}
+
 function isChapterDownloaded(warId) {
   return Boolean(localIndex.manifest && localIndex.manifest.chapters && localIndex.manifest.chapters[String(Number(warId))]);
 }
@@ -1057,7 +1130,11 @@ const app = {
   renderToken: 0,
   isTitleVisible: true,
   saveModalFromTitle: false,
-  moviePlayer: null
+  moviePlayer: null,
+  readerEngineActive: false,
+  readerEngineProgress: null,
+  readerSaveTimer: null,
+  readerScriptCache: new Map()
 };
 
 function resolveMovieSources(name) {
@@ -1288,6 +1365,7 @@ function buildCurrentSaveRecord(note = '') {
   const quest = app.quests[app.currentQuestIdx];
   const astIdx = app.stopIndices[app.stepPtr];
   const node = astIdx !== undefined ? app.ast[astIdx] : null;
+  const engineState = getReaderEngineSaveState();
   let speaker = '';
   let snippet = '';
   if (node) {
@@ -1308,6 +1386,10 @@ function buildCurrentSaveRecord(note = '') {
       snippet = node.title || '';
     }
   }
+  if (engineState && app.readerEngineProgress) {
+    speaker = app.readerEngineProgress.speaker || speaker;
+    snippet = app.readerEngineProgress.snippet || snippet;
+  }
   return {
     note: String(note || '').trim(),
     warId: app.warId,
@@ -1321,7 +1403,10 @@ function buildCurrentSaveRecord(note = '') {
     totalSteps: app.stopIndices.length,
     speaker,
     snippet,
-    bgId: app.lastRenderedState ? app.lastRenderedState.bg : '10000',
+    bgId: engineState && app.readerEngineProgress && app.readerEngineProgress.backgroundId
+      ? app.readerEngineProgress.backgroundId
+      : (app.lastRenderedState ? app.lastRenderedState.bg : '10000'),
+    engineState,
     savedAt: new Date().toISOString()
   };
 }
@@ -1340,11 +1425,17 @@ function getResumeStartInfo(warId, progress = null) {
   const rp = progress || (localIndex.readingProgress && localIndex.readingProgress[String(warId)]);
   if (!rp) return { startQuestIdx: 0, startStepPtr: 0 };
   const autoSave = localIndex.saves && localIndex.saves.autoSave;
+  const readerResume = autoSave
+    && Number(autoSave.warId) === Number(warId)
+    && autoSave.engineState
+    ? autoSave.engineState
+    : undefined;
   if (rp.lastQuestId !== undefined && rp.lastQuestId !== null) {
     return {
       startQuestId: rp.lastQuestId,
       startQuestIdx: rp.lastQuestIdx || 0,
-      startStepPtr: rp.lastStepPtr || 0
+      startStepPtr: rp.lastStepPtr || 0,
+      readerResume
     };
   }
   if (autoSave && Number(autoSave.warId) === Number(warId)
@@ -1352,7 +1443,8 @@ function getResumeStartInfo(warId, progress = null) {
     return {
       startQuestId: autoSave.questId,
       startQuestIdx: rp.lastQuestIdx || 0,
-      startStepPtr: rp.lastStepPtr || 0
+      startStepPtr: rp.lastStepPtr || 0,
+      readerResume
     };
   }
   // 旧版本按 quest id 排序且未保存 questId；按旧索引映射回 API 的正式顺序。
@@ -1515,8 +1607,8 @@ async function performQuickSave() {
   const record = buildCurrentSaveRecord('快速存档');
   try {
     localIndex.saves = await desktop.saveSlot('quick', record);
-    setStatus(`已快速存档：${record.questName} (${record.stepPtr + 1}/${record.totalSteps})`);
-    showStageToast(`⚡ 已快速存档：${record.questName} (${record.stepPtr + 1}/${record.totalSteps})`);
+    setStatus(`已快速存档：${record.questName} (${getSaveProgressLabel(record)})`);
+    showStageToast(`⚡ 已快速存档：${record.questName} (${getSaveProgressLabel(record)})`);
   } catch (err) {
     const message = describeSaveError(err);
     setStatus(`快速存档失败：${message}`);
@@ -1551,7 +1643,8 @@ async function loadFromSaveRecord(record, toastMsg = null) {
     await loadQuest(targetQuestIdx, {
       startStep: record.stepPtr || 0,
       keepAuto: false,
-      showSectionCard: record.stepPtr === 0
+      showSectionCard: record.stepPtr === 0,
+      readerResume: record.engineState || null
     });
   } else {
     loadOk = await loadWar(record.warId, {
@@ -1559,7 +1652,8 @@ async function loadFromSaveRecord(record, toastMsg = null) {
       startQuestId: record.questId !== undefined ? record.questId : null,
       legacyStartIndex: record.questId === undefined || record.questId === null,
       startStepPtr: record.stepPtr || 0,
-      keepAuto: false
+      keepAuto: false,
+      readerResume: record.engineState || null
     });
   }
 
@@ -1582,7 +1676,8 @@ async function loadWar(warId, options = {}) {
     startQuestId = null,
     legacyStartIndex = false,
     startStepPtr = 0,
-    keepAuto = false
+    keepAuto = false,
+    readerResume = null
   } = options;
   if (app.moviePlayer && app.moviePlayer.isActive()) app.moviePlayer.stop();
   if (!keepAuto) stopAuto();
@@ -1652,7 +1747,8 @@ async function loadWar(warId, options = {}) {
         startStep: startStepPtr,
         keepAuto,
         showSectionCard: startStepPtr === 0,
-        autoSave: false
+        autoSave: false,
+        readerResume
       });
     } else {
       $('speaker-name').textContent = '提示';
@@ -1738,6 +1834,258 @@ async function loadScriptRawText(sc) {
   const txtRes = await fetch(sc.script);
   if (!txtRes.ok) return null;
   return txtRes.text();
+}
+
+async function getReaderQuestScripts(quest) {
+  const phases = [...(quest.phaseScripts || [])].sort((a, b) => a.phase - b.phase);
+  const scripts = [];
+  const seen = new Set();
+  for (const phase of phases) {
+    for (const item of phase.scripts || []) {
+      const scriptId = item && item.scriptId ? String(item.scriptId) : '';
+      if (!scriptId || seen.has(scriptId)) continue;
+      seen.add(scriptId);
+      const cacheKey = `text:${scriptId}`;
+      let text = app.readerScriptCache.get(cacheKey);
+      if (text === undefined) {
+        text = await loadScriptRawText(item);
+        if (!text) continue;
+        app.readerScriptCache.set(cacheKey, text);
+      }
+      scripts.push({
+        scriptId,
+        text,
+        title: quest.name,
+        subtitle: getQuestCatalogLabel(quest, app.currentQuestIdx)
+      });
+    }
+  }
+  return scripts;
+}
+
+function getReaderEngineSaveState() {
+  const progress = app.readerEngineProgress;
+  const quest = app.quests[app.currentQuestIdx];
+  if (!progress || !quest) return null;
+  if (Number(progress.questId) !== Number(quest.id)) return null;
+  return {
+    version: 1,
+    warId: app.warId,
+    questId: quest.id,
+    questIdx: app.currentQuestIdx,
+    scriptIndex: Number(progress.scriptIndex) || 0,
+    scriptId: progress.scriptId || '',
+    position: Number(progress.position) || 0,
+    choiceTrail: Array.isArray(progress.choiceTrail) ? progress.choiceTrail : [],
+    messageOrdinal: Number(progress.messageOrdinal) || 0,
+    messageTotal: Number(progress.messageTotal) || 0,
+    updatedAt: new Date().toISOString()
+  };
+}
+
+function getSaveProgressLabel(record) {
+  const engine = record && record.engineState;
+  if (engine && Number(engine.messageTotal) > 0) {
+    const ordinal = Math.max(1, Math.min(Number(engine.messageTotal), Number(engine.messageOrdinal) || 0));
+    return `进度 ${ordinal}/${engine.messageTotal} 句`;
+  }
+  return `进度 ${(record && record.stepPtr || 0) + 1}/${record && record.totalSteps || '?'} 句`;
+}
+
+function scheduleReaderEngineSave() {
+  if (!desktop || !app.readerEngineActive) return;
+  if (app.readerSaveTimer) clearTimeout(app.readerSaveTimer);
+  app.readerSaveTimer = setTimeout(async () => {
+    app.readerSaveTimer = null;
+    if (!app.readerEngineActive) return;
+    await commitAutoSaveAndProgress();
+  }, 1400);
+}
+
+function showReaderEngineLoading(text) {
+  hideReaderEngineLoading();
+  const cover = document.createElement('div');
+  cover.id = 'fgo-reader-engine-loading';
+  cover.style.cssText = [
+    'position:fixed',
+    'inset:0',
+    'z-index:2147482999',
+    'display:grid',
+    'place-items:center',
+    'padding:24px',
+    'color:#d9eeee',
+    'font:600 15px/1.6 "Microsoft YaHei",system-ui,sans-serif',
+    'letter-spacing:0.04em',
+    'text-align:center',
+    'white-space:pre-line',
+    'background:radial-gradient(circle at 50% 42%,#12344a 0,#07121d 60%,#03070c 100%)'
+  ].join(';');
+  cover.textContent = text;
+  document.body.appendChild(cover);
+}
+
+function hideReaderEngineLoading() {
+  const cover = document.getElementById('fgo-reader-engine-loading');
+  if (cover) cover.remove();
+}
+
+async function handleReaderEngineExit() {
+  hideReaderEngineLoading();
+  if (app.readerSaveTimer) {
+    clearTimeout(app.readerSaveTimer);
+    app.readerSaveTimer = null;
+  }
+  if (app.readerEngineProgress && app.readerEngineActive) {
+    await commitAutoSaveAndProgress();
+  }
+  if (window.FGOReaderEngine) window.FGOReaderEngine.close();
+  app.readerEngineActive = false;
+  showTitleScreen();
+}
+
+async function advanceReaderToNextQuest(completedQuestId) {
+  hideReaderEngineLoading();
+  if (app.readerSaveTimer) {
+    clearTimeout(app.readerSaveTimer);
+    app.readerSaveTimer = null;
+  }
+  const quest = app.quests[app.currentQuestIdx];
+  if (quest && completedQuestId) {
+    app.completedQuestIds.add(quest.id);
+    updateSidebarState(app.currentQuestIdx);
+  }
+  if (app.readerEngineProgress) await commitAutoSaveAndProgress();
+  const nextIdx = app.currentQuestIdx + 1;
+  if (nextIdx < 0 || nextIdx >= app.quests.length) {
+    await handleReaderEngineExit();
+    return;
+  }
+  if (window.FGOReaderEngine) window.FGOReaderEngine.close();
+  app.readerEngineActive = false;
+  app.readerEngineProgress = null;
+  await loadQuest(nextIdx, {
+    startStep: 0,
+    keepAuto: false,
+    showSectionCard: false,
+    autoSave: true
+  });
+}
+
+async function launchReaderEngineForQuest(questIdx, options = {}) {
+  if (!window.FGOReaderEngine || typeof window.FGOReaderEngine.open !== 'function') {
+    return false;
+  }
+  const quest = app.quests[questIdx];
+  if (!quest) return false;
+  setStatus(`正在准备 ADV 演出：${quest.name}`);
+  showReaderEngineLoading(`正在载入 ADV 演出\n${getQuestCatalogLabel(quest, questIdx)}`);
+  let scripts = [];
+  try {
+    scripts = await getReaderQuestScripts(quest);
+  } catch (error) {
+    hideReaderEngineLoading();
+    showStageToast(`⚠️ 剧本加载失败，已保留旧渲染器：${error.message}`, 'error');
+    return false;
+  }
+  if (!scripts.length) {
+    hideReaderEngineLoading();
+    showStageToast('⚠️ 未找到可用的剧情脚本，已保留旧渲染器。', 'error');
+    return false;
+  }
+
+  const resume = options.readerResume
+    && Number(options.readerResume.questId) === Number(quest.id)
+    && Number(options.readerResume.warId) === Number(app.warId)
+    ? options.readerResume
+    : null;
+  const nextQuest = app.quests[questIdx + 1] || null;
+  const assetUrls = buildReaderAssetUrls();
+
+  app.readerEngineActive = true;
+  app.readerEngineProgress = resume
+    ? {
+        warId: app.warId,
+        questId: quest.id,
+        scriptIndex: Number(resume.scriptIndex) || 0,
+        scriptId: resume.scriptId || scripts[0].scriptId,
+        position: Number(resume.position) || 0,
+        choiceTrail: Array.isArray(resume.choiceTrail) ? resume.choiceTrail : [],
+        messageOrdinal: Number(resume.messageOrdinal) || 0,
+        messageTotal: Number(resume.messageTotal) || 0
+      }
+    : {
+        warId: app.warId,
+        questId: quest.id,
+        scriptIndex: 0,
+        scriptId: scripts[0].scriptId,
+        position: 0,
+        choiceTrail: [],
+        messageOrdinal: 0,
+        messageTotal: 0
+      };
+  bgmManager.syncState(null);
+  if (app.moviePlayer && app.moviePlayer.isActive()) app.moviePlayer.stop();
+
+  const masterName = ($('master-name') && $('master-name').value.trim()) || '藤丸立香';
+  try {
+    window.FGOReaderEngine.open({
+      region: 'CN',
+      masterName,
+      masterGender: 'male',
+      title: quest.name,
+      subtitle: getQuestCatalogLabel(quest, questIdx),
+      scripts,
+      assetUrls,
+      offline: localIndex.offlineOnly,
+      start: resume
+        ? {
+            scriptIndex: Number(resume.scriptIndex) || 0,
+            scriptId: resume.scriptId,
+            position: Number(resume.position) || 0,
+            choiceTrail: Array.isArray(resume.choiceTrail) ? resume.choiceTrail : []
+          }
+        : undefined,
+      legacyStepPtr: resume ? undefined : options.legacyStepPtr,
+      nextSectionTitle: nextQuest ? getQuestCatalogLabel(nextQuest, questIdx + 1) : undefined,
+      onExit: () => { void handleReaderEngineExit(); },
+      onNextSection: nextQuest
+        ? () => { void advanceReaderToNextQuest(quest.id); }
+        : undefined,
+      onProgress: (progress) => {
+        if (!app.readerEngineActive) return;
+        hideReaderEngineLoading();
+        app.readerEngineProgress = {
+          warId: app.warId,
+          questId: quest.id,
+          questIdx,
+          scriptIndex: Number(progress.scriptIndex) || 0,
+          scriptId: progress.scriptId || '',
+          position: Number(progress.position) || 0,
+          choiceTrail: Array.isArray(progress.choiceTrail) ? progress.choiceTrail : [],
+          messageOrdinal: Number(progress.messageOrdinal) || 0,
+          messageTotal: Number(progress.messageTotal) || 0,
+          speaker: progress.speaker || '',
+          snippet: progress.snippet || '',
+          backgroundId: progress.backgroundId || '',
+          completed: Boolean(progress.completed)
+        };
+        if (progress.completed && !app.completedQuestIds.has(quest.id)) {
+          app.completedQuestIds.add(quest.id);
+          updateSidebarState(questIdx);
+        }
+        scheduleReaderEngineSave();
+      }
+    });
+  } catch (error) {
+    hideReaderEngineLoading();
+    app.readerEngineActive = false;
+    app.readerEngineProgress = null;
+    showStageToast(`⚠️ ADV 引擎启动失败，已保留旧渲染器：${error.message}`, 'error');
+    return false;
+  }
+  setTimeout(hideReaderEngineLoading, 180);
+  setStatus(`ADV 演出中：${getQuestCatalogLabel(quest, questIdx)}`);
+  return true;
 }
 
 function fetchQuestAst(questIdx) {
@@ -1860,13 +2208,21 @@ function preloadNextQuest(currentIdx) {
 }
 
 async function loadQuest(questIdx, options = {}) {
-  const { startStep = 0, keepAuto = false, showSectionCard = true, direction = 1, autoSave = true } = options;
+  const {
+    startStep = 0,
+    keepAuto = false,
+    showSectionCard = true,
+    direction = 1,
+    autoSave = true,
+    readerResume = null
+  } = options;
   if (questIdx < 0 || questIdx >= app.quests.length) return;
   if (app.isTransitioning) return;
 
   if (app.moviePlayer && app.moviePlayer.isActive()) app.moviePlayer.stop();
   if (!keepAuto) stopAuto();
   app.isTransitioning = true;
+  if (!readerResume) app.readerEngineProgress = null;
 
   const quest = app.quests[questIdx];
   app.currentQuestIdx = questIdx;
@@ -1921,6 +2277,10 @@ async function loadQuest(questIdx, options = {}) {
 
     goToStep(targetPtr);
     if (autoSave) await commitAutoSaveAndProgress();
+    await launchReaderEngineForQuest(questIdx, {
+      readerResume,
+      legacyStepPtr: targetPtr
+    });
   } catch (err) {
     app.isTransitioning = false;
     setStatus(`加载小节失败: ${err.message}`);
@@ -2833,7 +3193,7 @@ function createSaveCardElement({ slotKey, badgeText, record, isSpecial = false, 
       : (record.questName || `第 ${(record.questIdx || 0) + 1}/${record.totalQuests || '?'} 节`))
     : '';
   const subText = record
-    ? `${questRef} · 进度 ${(record.stepPtr || 0) + 1}/${record.totalSteps || '?'} 句`
+    ? `${questRef} · ${getSaveProgressLabel(record)}`
     : (app.saveModalFromTitle ? '标题画面不能新增存档，进入游戏后可保存到此' : '点击下方「保存到此」记录当前阅读位置');
   const snippetText = record
     ? `${record.speaker ? `${record.speaker}：` : ''}${record.snippet || ''}`
@@ -3854,6 +4214,17 @@ $('modal-backdrop').addEventListener('click', (e) => {
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
 
+  // The AGPL ADV renderer owns its own keyboard shortcuts while mounted.
+  // Keep F5 as the existing quick-save entry point and let everything else
+  // pass through to ReaderView instead of also advancing the legacy stage.
+  if (app.readerEngineActive) {
+    if (e.code === 'F5') {
+      e.preventDefault();
+      performQuickSave();
+    }
+    return;
+  }
+
   // 标题画面只保留菜单和存档弹窗的键盘操作，避免空格/回车/快捷键误触剧情。
   if (app.isTitleVisible) {
     if (e.code === 'Escape') {
@@ -4020,11 +4391,11 @@ function shortSha(sha) {
 
 function formatBuildVersion(version, sha) {
   const short = shortSha(sha);
-  return `v${version || '2.7.1'}${short ? ` (${short})` : ''}`;
+  return `v${version || '2.8.0'}${short ? ` (${short})` : ''}`;
 }
 
 function applyVersionInfo(cfg) {
-  const version = (cfg && cfg.currentVersion) || '2.7.1';
+  const version = (cfg && cfg.currentVersion) || '2.8.0';
   const sha = cfg && (cfg.currentSha || cfg.installedSha || cfg.bundledSha);
   const label = formatBuildVersion(version, sha);
   const footer = $('title-version');
