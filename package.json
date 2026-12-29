@@ -1,7 +1,7 @@
 {
   "name": "fgo-vn-desktop",
-  "version": "2.3.0",
-  "description": "FGO 剧情视觉小说离线桌面客户端 v2.3.0（主菜单章节选择、更新检查、主菜单返回与节点自动存档）",
+  "version": "2.4.0",
+  "description": "FGO 剧情视觉小说离线桌面客户端 v2.4.0（主菜单继续游戏、存档管理、章节选择、更新检查与节点自动存档）",
   "main": "src/main/main.js",
   "scripts": {
     "start": "electron .",

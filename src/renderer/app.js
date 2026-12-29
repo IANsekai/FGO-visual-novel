@@ -1049,7 +1049,7 @@ const app = {
   lastRenderedState: null,
   renderToken: 0,
   isTitleVisible: true,
-  saveModalLoadOnly: false
+  saveModalFromTitle: false
 };
 
 let pendingSettingsPatch = {};
@@ -2132,7 +2132,7 @@ function showSavesError(message) {
   if (body) body.scrollTop = 0;
 }
 
-async function openSavesModal(tab = 'slots', loadOnly = false) {
+async function openSavesModal(tab = 'slots', fromTitle = false) {
   if (desktop) {
     const [saves, prog] = await Promise.all([
       desktop.getSaves(),
@@ -2141,14 +2141,14 @@ async function openSavesModal(tab = 'slots', loadOnly = false) {
     localIndex.saves = saves;
     localIndex.readingProgress = prog;
   }
-  app.saveModalLoadOnly = Boolean(loadOnly);
-  $('saves-modal-title').textContent = loadOnly ? '读取存档' : '💾 存档管理与阅读进度';
-  $('save-note-row').style.display = loadOnly ? 'none' : 'flex';
-  $('btn-saves-tab-progress').style.display = loadOnly ? 'none' : '';
-  $('saves-readonly-tip').style.display = loadOnly ? 'block' : 'none';
+  app.saveModalFromTitle = Boolean(fromTitle);
+  $('saves-modal-title').textContent = fromTitle ? '💾 存档管理' : '💾 存档管理与阅读进度';
+  $('save-note-row').style.display = fromTitle ? 'none' : 'flex';
+  $('btn-saves-tab-progress').style.display = '';
+  $('saves-readonly-tip').style.display = fromTitle ? 'block' : 'none';
   clearSavesError();
   $('saves-backdrop').style.display = 'flex';
-  switchSavesTab(loadOnly ? 'slots' : tab);
+  switchSavesTab(tab);
 }
 
 function switchSavesTab(tab) {
@@ -2171,7 +2171,7 @@ function createSaveCardElement({ slotKey, badgeText, record, isSpecial = false, 
     : '空存档槽位';
   const subText = record
     ? `第 ${(record.questIdx || 0) + 1}/${record.totalQuests || '?'} 节：${record.questName || ''} · 进度 ${(record.stepPtr || 0) + 1}/${record.totalSteps || '?'} 句`
-    : '点击下方「保存到此」记录当前阅读位置';
+    : (app.saveModalFromTitle ? '标题画面不能新增存档，进入游戏后可保存到此' : '点击下方「保存到此」记录当前阅读位置');
   const snippetText = record
     ? `${record.speaker ? `${record.speaker}：` : ''}${record.snippet || ''}`
     : '';
@@ -2194,7 +2194,7 @@ function createSaveCardElement({ slotKey, badgeText, record, isSpecial = false, 
 
   const actions = card.querySelector('.save-actions');
 
-  if (allowSave && !app.saveModalLoadOnly) {
+  if (allowSave && !app.saveModalFromTitle) {
     const btnSave = document.createElement('button');
     btnSave.className = record ? '' : 'primary';
     btnSave.textContent = record ? '覆盖保存' : '保存到此';
@@ -2229,21 +2229,82 @@ function createSaveCardElement({ slotKey, badgeText, record, isSpecial = false, 
   if (record) {
     const btnLoad = document.createElement('button');
     btnLoad.className = 'primary';
-    btnLoad.textContent = '读取继续';
+    btnLoad.textContent = app.saveModalFromTitle ? '读取此存档' : '读取继续';
     btnLoad.addEventListener('click', () => {
       loadFromSaveRecord(record, `📂 已读取 ${badgeText}`);
     });
     actions.appendChild(btnLoad);
 
-    if (slotKey !== 'auto' && !app.saveModalLoadOnly) {
+    if (slotKey === 'auto') {
+      const btnClearAuto = document.createElement('button');
+      btnClearAuto.className = 'danger';
+      btnClearAuto.textContent = '清空自动存档';
+      btnClearAuto.addEventListener('click', async () => {
+        if (!desktop || !window.confirm('确定要清空自动存档吗？已保存的槽位和快速存档不会受影响。')) return;
+        try {
+          localIndex.saves = await desktop.deleteSaveSlot('auto');
+        } catch (err) {
+          showSavesError(`清空自动存档失败：${describeSaveError(err)}`);
+          return;
+        }
+        clearSavesError();
+        renderSaveSlots();
+        refreshTitleScreen();
+        setStatus('已清空自动存档');
+      });
+      actions.appendChild(btnClearAuto);
+    } else {
       const btnNote = document.createElement('button');
       btnNote.textContent = '改备注';
-      btnNote.addEventListener('click', async () => {
-        const currentNote = record.note || '';
-        const nextNote = window.prompt('请输入新的存档备注（留空清除备注）：', currentNote);
-        if (nextNote === null || !desktop) return;
-        localIndex.saves = await desktop.updateSaveNote(slotKey, nextNote);
-        renderSaveSlots();
+      btnNote.addEventListener('click', () => {
+        const info = card.querySelector('.save-info');
+        const editor = document.createElement('div');
+        editor.className = 'save-note-editor';
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.maxLength = 60;
+        input.value = record.note || '';
+        input.placeholder = '输入存档备注（留空清除备注）';
+        const editorActions = document.createElement('div');
+        editorActions.className = 'save-note-editor-actions';
+        const saveNoteBtn = document.createElement('button');
+        saveNoteBtn.className = 'primary';
+        saveNoteBtn.textContent = '保存备注';
+        const cancelBtn = document.createElement('button');
+        cancelBtn.textContent = '取消';
+        editorActions.append(saveNoteBtn, cancelBtn);
+        editor.append(input, editorActions);
+        info.replaceChildren(editor);
+        input.focus();
+        input.select();
+
+        saveNoteBtn.addEventListener('click', async () => {
+          if (!desktop) return;
+          saveNoteBtn.disabled = true;
+          try {
+            localIndex.saves = await desktop.updateSaveNote(slotKey, input.value);
+          } catch (err) {
+            saveNoteBtn.disabled = false;
+            showSavesError(`修改备注失败：${describeSaveError(err)}`);
+            return;
+          }
+          clearSavesError();
+          renderSaveSlots();
+          refreshTitleScreen();
+          setStatus('已更新存档备注');
+        });
+        cancelBtn.addEventListener('click', () => renderSaveSlots());
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            e.stopPropagation();
+            saveNoteBtn.click();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            renderSaveSlots();
+          }
+        });
       });
       actions.appendChild(btnNote);
 
@@ -2251,9 +2312,16 @@ function createSaveCardElement({ slotKey, badgeText, record, isSpecial = false, 
       btnDel.className = 'danger';
       btnDel.textContent = '删除';
       btnDel.addEventListener('click', async () => {
-        if (!desktop) return;
-        localIndex.saves = await desktop.deleteSaveSlot(slotKey);
+        if (!desktop || !window.confirm(`确定要删除「${badgeText}」吗？`)) return;
+        try {
+          localIndex.saves = await desktop.deleteSaveSlot(slotKey);
+        } catch (err) {
+          showSavesError(`删除存档失败：${describeSaveError(err)}`);
+          return;
+        }
+        clearSavesError();
         renderSaveSlots();
+        refreshTitleScreen();
       });
       actions.appendChild(btnDel);
     }
@@ -2690,12 +2758,6 @@ function hasAnySave() {
   return getStoredSaveRecords().some((record) => record && record.warId);
 }
 
-function getLatestSaveRecord() {
-  return getStoredSaveRecords()
-    .filter((record) => record && record.warId)
-    .sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')))[0] || null;
-}
-
 function setGameUiInert(inert) {
   const header = document.querySelector('header');
   const main = document.querySelector('main');
@@ -2707,8 +2769,10 @@ function refreshTitleScreen() {
   const hint = $('title-hint');
   if (!hint) return;
   const anySave = hasAnySave();
+  const autoSave = localIndex.saves && localIndex.saves.autoSave;
   $('btn-title-new').disabled = titleBusy;
-  $('btn-title-load').disabled = titleBusy || !anySave;
+  $('btn-title-continue').disabled = titleBusy || !autoSave;
+  $('btn-title-saves').disabled = titleBusy;
   $('btn-title-chapters').disabled = titleBusy;
   $('btn-title-update').disabled = titleBusy;
   hint.classList.toggle('is-loading', titleBusy);
@@ -2716,13 +2780,15 @@ function refreshTitleScreen() {
 
   if (titleNotice) {
     hint.textContent = titleNotice;
+  } else if (autoSave) {
+    const questPart = autoSave.questName
+      ? `${autoSave.questName} · 第 ${(autoSave.questIdx || 0) + 1} 节`
+      : `第 ${(autoSave.questIdx || 0) + 1} 节`;
+    hint.textContent = `自动存档：${questPart}`;
+  } else if (anySave) {
+    hint.textContent = '没有自动存档，可进入「存档管理」读取其他存档。';
   } else if (!anySave) {
     hint.textContent = '未检测到存档，请从“新游戏”或“章节选择”开始故事。';
-  } else {
-    const latest = getLatestSaveRecord();
-    hint.textContent = latest && latest.questName
-      ? `检测到存档：${latest.questName} · 第 ${(latest.questIdx || 0) + 1} 节`
-      : '请选择“新游戏”、“读取存档”或“章节选择”。';
   }
 }
 
@@ -2790,6 +2856,16 @@ async function startGameFromTitle(warId, startQuestIdx = 0, startStepPtr = 0, su
 
 async function startNewGame() {
   return startGameFromTitle(100, 0, 0, '新游戏已开始');
+}
+
+async function continueFromAutoSave() {
+  if (app.isTransitioning || !app.isTitleVisible) return;
+  const autoSave = localIndex.saves && localIndex.saves.autoSave;
+  if (!autoSave) {
+    refreshTitleScreen();
+    return;
+  }
+  await loadFromSaveRecord(autoSave, '📂 已从自动存档继续');
 }
 
 function renderChapterPickerGroup(title, chapters) {
@@ -2889,9 +2965,8 @@ $('master-name').addEventListener('change', (e) => {
 
 // 存档弹窗事件
 $('btn-title-new').addEventListener('click', startNewGame);
-$('btn-title-load').addEventListener('click', () => {
-  if (hasAnySave()) openSavesModal('slots', true);
-});
+$('btn-title-continue').addEventListener('click', continueFromAutoSave);
+$('btn-title-saves').addEventListener('click', () => openSavesModal('slots', true));
 $('btn-title-chapters').addEventListener('click', openChapterPicker);
 $('btn-title-update').addEventListener('click', async () => {
   await openUpdaterModal();
@@ -3155,7 +3230,7 @@ async function bootstrap() {
     }).catch(() => {});
   }
 
-  // 先停留在标题画面；由玩家选择新游戏或读取存档后再进入剧情。
+  // 先停留在标题画面；由玩家选择新游戏、继续游戏或章节选择后再进入剧情。
   showTitleScreen();
 }
 
@@ -3173,11 +3248,11 @@ function shortSha(sha) {
 
 function formatBuildVersion(version, sha) {
   const short = shortSha(sha);
-  return `v${version || '2.3.0'}${short ? ` (${short})` : ''}`;
+  return `v${version || '2.4.0'}${short ? ` (${short})` : ''}`;
 }
 
 function applyVersionInfo(cfg) {
-  const version = (cfg && cfg.currentVersion) || '2.3.0';
+  const version = (cfg && cfg.currentVersion) || '2.4.0';
   const sha = cfg && (cfg.currentSha || cfg.installedSha || cfg.bundledSha);
   const label = formatBuildVersion(version, sha);
   const footer = $('title-version');

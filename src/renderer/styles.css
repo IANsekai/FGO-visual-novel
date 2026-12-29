@@ -572,6 +572,9 @@ pre.ast-dump { font-size: 12px; color: #c7d4ee; white-space: pre-wrap; word-brea
 }
 .save-actions { display: flex; align-items: center; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
 .save-note-row { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.save-note-editor { display: flex; flex-direction: column; gap: 7px; }
+.save-note-editor input { width: 100%; }
+.save-note-editor-actions { display: flex; gap: 6px; }
 .saves-readonly-tip {
   margin-bottom: 12px;
   padding: 9px 12px;
@@ -1020,6 +1023,17 @@ pre.ast-dump { font-size: 12px; color: #c7d4ee; white-space: pre-wrap; word-brea
   .title-planet { right: -35vw; opacity: 0.6; }
   .title-copy { width: 86vw; }
   .title-logo { font-size: clamp(42px, 8vw, 64px); }
+}
+@media (max-height: 780px) {
+  .title-kicker { margin-bottom: 12px; }
+  .title-cn-row { margin-top: 12px; }
+  .title-tagline { margin-top: 11px; }
+  .title-menu { gap: 8px; margin-top: 20px; }
+  .title-menu-btn { min-height: 52px; padding: 7px 18px; }
+  .title-menu-text strong { font-size: 19px; }
+  .title-menu-text small { font-size: 9px; }
+  .title-menu-arrow { font-size: 26px; }
+  .title-hint { margin-top: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .title-screen, .title-stars, .title-planet-aura, .title-planet-ring { animation: none; }
