@@ -1,13 +1,13 @@
 {
   "name": "fgo-vn-desktop",
-  "version": "2.1.0",
-  "description": "FGO 剧情视觉小说离线桌面客户端 v2.1（宽画幅立绘修复、GitHub 一键增量更新、全章节批量离线与多槽位存档）",
+  "version": "2.2.0",
+  "description": "FGO 剧情视觉小说离线桌面客户端 v2.2.0（FGO 风格标题页、更新检测与版本标识、GitHub 一键增量更新）",
   "main": "src/main/main.js",
   "scripts": {
     "start": "electron .",
-    "build:win": "electron-builder --win nsis --publish never",
-    "build:installer": "electron-builder --win nsis --publish never",
-    "build:win-portable": "electron-builder --win portable --publish never",
+    "build:win": "node scripts/build-win.cjs nsis",
+    "build:installer": "node scripts/build-win.cjs nsis",
+    "build:win-portable": "node scripts/build-win.cjs portable",
     "build:linux": "electron-builder --linux AppImage",
     "build:mac": "electron-builder --mac"
   },

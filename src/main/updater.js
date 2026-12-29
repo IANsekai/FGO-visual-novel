@@ -5,6 +5,7 @@ const { app, net } = require('electron');
 
 const DEFAULT_REPO = 'IANsekai/FGO-visual-novel';
 const DEFAULT_BRANCH = 'main';
+const FALLBACK_VERSION = '2.2.0';
 
 // 允许被 GitHub 更新器覆盖的源码路径白名单（绝对不触碰 data/、node_modules/、dist/、.git/）
 function isAllowedUpdateFile(repoPath) {
@@ -39,7 +40,7 @@ class GitHubUpdater {
       const raw = fs.readFileSync(path.join(this.appRootDir, 'package.json'), 'utf-8');
       return JSON.parse(raw);
     } catch (_) {
-      return { version: '2.1.0' };
+      return { version: FALLBACK_VERSION };
     }
   }
 
@@ -68,9 +69,38 @@ class GitHubUpdater {
     }
   }
 
+  getOverrideStateSync() {
+    try {
+      return JSON.parse(fs.readFileSync(this.statePath, 'utf-8'));
+    } catch (_) {
+      return {};
+    }
+  }
+
+  isOverrideStale(state, pkg) {
+    if (!state || !state.installedVersion) return false;
+    const bundledVersion = pkg.version || FALLBACK_VERSION;
+    const versionDiff = this.compareSemver(bundledVersion, state.installedVersion);
+    if (versionDiff !== 0) return versionDiff > 0;
+
+    // 同一版本重新打包时，以构建时间判断安装包是否比旧覆盖层更新。
+    const builtAt = Date.parse(pkg.buildDate || '');
+    const updatedAt = Date.parse(state.updatedAt || '');
+    if (Number.isFinite(builtAt) && Number.isFinite(updatedAt)) {
+      return builtAt > updatedAt;
+    }
+    return false;
+  }
+
   getRendererEntryPath() {
     if (app.isPackaged && this.hasRendererOverride()) {
-      return path.join(this.overrideRendererDir, 'index.html');
+      const state = this.getOverrideStateSync();
+      const pkg = this.getBundledPackageJson();
+      // 安装包版本高于旧的覆盖层时，必须优先使用安装包内置页面，
+      // 否则升级安装后仍会显示旧版界面。
+      if (!this.isOverrideStale(state, pkg)) {
+        return path.join(this.overrideRendererDir, 'index.html');
+      }
     }
     return path.join(this.appRootDir, 'src', 'renderer', 'index.html');
   }
@@ -81,15 +111,27 @@ class GitHubUpdater {
       this.getState()
     ]);
     const pkg = this.getBundledPackageJson();
+    const bundledVersion = pkg.version || FALLBACK_VERSION;
+    const bundledSha = typeof pkg.buildSha === 'string' && pkg.buildSha.trim() ? pkg.buildSha.trim() : null;
+    const overridePresent = this.hasRendererOverride();
+    const staleOverrideIgnored = overridePresent && this.isOverrideStale(state, pkg);
+    const overrideActive = overridePresent && !staleOverrideIgnored;
+    const installedSha = overrideActive ? (state.installedSha || null) : null;
+    const installedVersion = overrideActive ? (state.installedVersion || bundledVersion) : bundledVersion;
     return {
       repo: settings.updateRepo || DEFAULT_REPO,
       branch: settings.updateBranch || DEFAULT_BRANCH,
-      currentVersion: state.installedVersion || pkg.version || '2.1.0',
-      bundledVersion: pkg.version || '2.1.0',
-      installedSha: state.installedSha || null,
+      currentVersion: installedVersion,
+      bundledVersion,
+      currentSha: installedSha || bundledSha,
+      bundledSha,
+      installedSha,
+      buildDate: pkg.buildDate || null,
       updatedAt: state.updatedAt || null,
       isPackaged: app.isPackaged,
-      hasOverride: this.hasRendererOverride()
+      isPortable: Boolean(process.env.PORTABLE_EXECUTABLE_DIR),
+      hasOverride: overrideActive,
+      staleOverrideIgnored
     };
   }
 
@@ -175,23 +217,32 @@ class GitHubUpdater {
 
     await this.saveState({ lastCheckedAt: new Date().toISOString() });
 
-    // 判断是否有更新：远程版本号更高，或已记录过本地 SHA 且与远程不一致
-    const versionNewer = this.compareSemver(remoteVersion, cfg.currentVersion) > 0;
-    const shaDifferent = cfg.installedSha ? (cfg.installedSha !== remoteSha) : true;
-    const hasUpdate = versionNewer || (cfg.installedSha ? shaDifferent : false);
+    // 判断是否有更新：远程版本号更高；或版本相同时，本地构建/已热更新的提交号与远程不一致。
+    // 远程版本更低时不提供一个会降级的“更新”，需要时仍可使用强制同步。
+    // localSha 优先取已安装的热更新提交号，其次取安装包内置的构建提交号。
+    const localSha = cfg.currentSha || null;
+    const semverDiff = this.compareSemver(remoteVersion, cfg.currentVersion);
+    const versionNewer = semverDiff > 0;
+    const versionSame = semverDiff === 0;
+    const shaDifferent = Boolean(localSha && localSha !== remoteSha);
+    const hasUpdate = versionNewer || (versionSame && shaDifferent);
 
     return {
       repo,
       branch,
       currentVersion: cfg.currentVersion,
+      bundledVersion: cfg.bundledVersion,
       remoteVersion,
-      localSha: cfg.installedSha,
+      localSha,
+      bundledSha: cfg.bundledSha,
       remoteSha,
       remoteShortSha: remoteSha ? remoteSha.slice(0, 7) : '',
+      versionNewer,
+      shaDifferent,
       commitMessage,
       commitDate,
       hasUpdate,
-      canForceSync: !cfg.installedSha || shaDifferent,
+      canForceSync: !localSha || shaDifferent,
       isPackaged: app.isPackaged
     };
   }

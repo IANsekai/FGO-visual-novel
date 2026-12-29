@@ -2944,9 +2944,10 @@ async function bootstrap() {
   };
 
   if (desktop) {
-    const [info, offsets] = await Promise.all([
+    const [info, offsets, versionInfo] = await Promise.all([
       desktop.getStorageInfo(),
-      desktop.getFaceOffsets()
+      desktop.getFaceOffsets(),
+      desktop.getUpdaterConfig().catch(() => null)
     ]);
     localIndex.manifest = info.manifest || { version: 1, chapters: {} };
     localIndex.stats = info.stats || null;
@@ -2956,6 +2957,7 @@ async function bootstrap() {
     if (info.readingProgress) localIndex.readingProgress = info.readingProgress;
     if (info.batchState) localIndex.batchState = info.batchState;
     mergeWarCatalog(info.warCatalog);
+    applyVersionInfo(versionInfo);
 
     settings = { ...settings, ...(info.settings || {}) };
     localIndex.offlineOnly = Boolean(settings.offlineOnly);
@@ -3027,15 +3029,45 @@ const updaterState = {
   lastCheck: null
 };
 
+function shortSha(sha) {
+  return sha ? String(sha).slice(0, 7) : '';
+}
+
+function formatBuildVersion(version, sha) {
+  const short = shortSha(sha);
+  return `v${version || '2.2.0'}${short ? ` (${short})` : ''}`;
+}
+
+function applyVersionInfo(cfg) {
+  const version = (cfg && cfg.currentVersion) || '2.2.0';
+  const sha = cfg && (cfg.currentSha || cfg.installedSha || cfg.bundledSha);
+  const label = formatBuildVersion(version, sha);
+  const footer = $('title-version');
+  const header = $('app-version-label');
+  if (footer) footer.textContent = `${label} · WINDOWS DESKTOP`;
+  if (header) header.textContent = label;
+  if (header) header.title = cfg && cfg.buildDate ? `安装包构建时间：${formatDateTime(cfg.buildDate)}` : '';
+  document.title = `FGO 剧情视觉小说客户端 ${label}`;
+}
+
 async function openUpdaterModal() {
   $('updater-backdrop').style.display = 'flex';
   if (!desktop) return;
   const cfg = await desktop.getUpdaterConfig();
   updaterState.config = cfg;
+  applyVersionInfo(cfg);
   $('upd-repo-input').value = cfg.repo || 'IANsekai/FGO-visual-novel';
   $('upd-branch-input').value = cfg.branch || 'main';
-  $('upd-local-info').textContent = `当前版本：v${cfg.currentVersion}${cfg.installedSha ? ` (${cfg.installedSha.slice(0, 7)})` : ''}`;
-  $('upd-mode-tag').textContent = cfg.isPackaged ? (cfg.hasOverride ? '🟢 便携版（已热更新）' : '便携版（支持前端热更）') : '🟢 源码模式（支持全量更新）';
+  $('upd-local-info').textContent = `当前版本：${formatBuildVersion(cfg.currentVersion, cfg.currentSha || cfg.installedSha || cfg.bundledSha)}`;
+  const builtInfo = formatBuildVersion(cfg.bundledVersion, cfg.bundledSha);
+  $('upd-build-info').textContent = `安装包内置：${builtInfo}${cfg.buildDate ? ` · 构建于 ${formatDateTime(cfg.buildDate)}` : ''}`;
+  if (!cfg.isPackaged) {
+    $('upd-mode-tag').textContent = '🟢 源码模式（支持全量更新）';
+  } else if (cfg.isPortable) {
+    $('upd-mode-tag').textContent = cfg.hasOverride ? '🟢 便携版（已热更新）' : '🟢 便携版（支持前端热更）';
+  } else {
+    $('upd-mode-tag').textContent = cfg.hasOverride ? '🟢 安装版（已热更新）' : '🟢 安装版（支持前端热更）';
+  }
   $('upd-mode-tag').classList.add('local');
   $('btn-upd-reset').style.display = (cfg.isPackaged && cfg.hasOverride) ? 'inline-block' : 'none';
   $('btn-upd-relaunch').style.display = 'none';
@@ -3049,19 +3081,26 @@ async function openUpdaterModal() {
 function renderUpdateCheckResult(info) {
   const box = $('upd-result');
   const applyBtn = $('btn-upd-apply');
+  const localLabel = formatBuildVersion(info.currentVersion, info.localSha);
+  const remoteLabel = formatBuildVersion(info.remoteVersion, info.remoteSha || info.remoteShortSha);
   if (info.hasUpdate) {
     $('update-dot').classList.add('show');
+    const heading = info.versionNewer
+      ? `🎉 发现新版本：${escapeHtml(remoteLabel)}`
+      : `🎉 发现新的构建：${escapeHtml(remoteLabel)}`;
     box.innerHTML = `
-      <div style="color:#96f0b6;font-weight:600;margin-bottom:4px;">🎉 发现新版本：v${escapeHtml(info.remoteVersion)} (${escapeHtml(info.remoteShortSha)})</div>
+      <div style="color:#96f0b6;font-weight:600;margin-bottom:4px;">${heading}</div>
       <div>最新提交：${escapeHtml(info.commitMessage || '无提交说明')}</div>
-      <div style="font-size:12px;color:var(--text-muted);margin-top:3px;">更新时间：${escapeHtml(formatDateTime(info.commitDate))} · 当前版本：v${escapeHtml(info.currentVersion)}</div>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:3px;">当前运行：${escapeHtml(localLabel)} · 远程分支：${escapeHtml(remoteLabel)}</div>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">更新时间：${escapeHtml(formatDateTime(info.commitDate))}</div>
     `;
     applyBtn.disabled = false;
     applyBtn.textContent = '⬇️ 立即拉取更新';
   } else {
     $('update-dot').classList.remove('show');
     box.innerHTML = `
-      <div style="color:#8cc4ff;font-weight:600;margin-bottom:4px;">✅ 已是最新状态（远程 v${escapeHtml(info.remoteVersion)} · ${escapeHtml(info.remoteShortSha)}）</div>
+      <div style="color:#8cc4ff;font-weight:600;margin-bottom:4px;">✅ 未发现可更新版本</div>
+      <div>当前运行：${escapeHtml(localLabel)} · 远程分支：${escapeHtml(remoteLabel)}</div>
       <div>最新提交：${escapeHtml(info.commitMessage || '无提交说明')}</div>
       <div style="font-size:12px;color:var(--text-muted);margin-top:3px;">更新时间：${escapeHtml(formatDateTime(info.commitDate))}（如本地曾手动改坏文件，也可点击下方强制重新同步）</div>
     `;
@@ -3088,7 +3127,10 @@ async function runCheckUpdate(silent = false) {
     updaterState.lastCheck = info;
     if (info.hasUpdate) {
       $('update-dot').classList.add('show');
-      if (silent) showStageToast(`🎉 检测到 GitHub 新更新 (v${info.remoteVersion})，点击顶部「🔄 更新」拉取`);
+      if (silent) {
+        const label = formatBuildVersion(info.remoteVersion, info.remoteSha || info.remoteShortSha);
+        showStageToast(`🎉 检测到 GitHub 新${info.versionNewer ? '版本' : '构建'} (${label})，点击顶部「🔄 更新」拉取`);
+      }
     } else {
       $('update-dot').classList.remove('show');
     }

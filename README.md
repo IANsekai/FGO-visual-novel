@@ -4,13 +4,13 @@
 
 ## 下载安装包
 
-[**⬇️ 点击下载 Windows 安装包（FGO-VN-Setup-2.1.0.exe）**](https://github.com/IANsekai/FGO-visual-novel/releases/latest/download/FGO-VN-Setup-2.1.0.exe)
+[**⬇️ 点击下载 Windows 安装包（FGO-VN-Setup-2.2.0.exe）**](https://github.com/IANsekai/FGO-visual-novel/releases/latest/download/FGO-VN-Setup-2.2.0.exe)
 
-点击上方链接即可直接下载（Windows 10/11 x64）。如果下载没有开始，也可以在仓库右侧的 **Releases → v2.1.0 → Assets** 中找到并下载 `FGO-VN-Setup-2.1.0.exe`。
+点击上方链接即可直接下载（Windows 10/11 x64）。如果下载没有开始，也可以在仓库右侧的 **Releases → v2.2.0 → Assets** 中找到并下载 `FGO-VN-Setup-2.2.0.exe`。
 
 ## 普通用户：运行安装程序
 
-1. 运行获取到的 `FGO-VN-Setup-2.1.0.exe`。
+1. 运行获取到的 `FGO-VN-Setup-2.2.0.exe`。
 2. 按向导选择安装位置，等待安装完成后客户端会自动启动，并创建桌面与开始菜单快捷方式。
 3. 以后从桌面或开始菜单打开「FGO 剧情视觉小说」即可使用。
 
@@ -46,7 +46,15 @@ npm run build:win
 
 安装器采用向导式安装：会显示并允许修改安装位置，默认安装到当前用户目录、不要求管理员权限，也支持切换到全部用户安装。安装完成后自动创建桌面/开始菜单快捷方式并启动客户端。卸载入口显示为「FGO 剧情视觉小说」，程序目录内还会创建 `卸载.lnk`。
 
+## 自动构建与发布
+
+- 推送到 `main`：GitHub Actions 自动安装依赖、构建 Windows 安装包，并创建或更新 `v<package.json 版本号>` Release；同名安装包附件会被本次构建覆盖。README 和 Release 中的 `releases/latest` 下载链接会指向最新的正式版本。
+- 推送到 `test` 或手动触发非 `main` 分支：只构建并上传 Actions 构建产物，不覆盖正式 Release。
+- 构建脚本会把提交 SHA 写入 `buildSha` 字段，并把构建时间写入 `buildDate` 字段。客户端更新面板与标题页会显示“当前运行版本 + 构建 SHA”和“安装包内置版本 + 构建 SHA”；即使版本号暂时相同，只要远端提交不同，普通“检查更新”也会提示更新。
+- 正式发布新版本前，请先更新并提交 `package.json` 的 `version`。如果版本号不变，Release 标签和安装包文件名保持不变，但附件会替换为最新提交的构建。
+- 安装新版本时，如果旧的界面热更新覆盖层早于安装包构建，客户端会自动忽略旧覆盖层并改用安装包内置页面，避免升级后仍显示旧版本。
+
 ## 版本
 
-- 当前版本：`2.1.0`
+- 当前版本：`2.2.0`
 - 源码入口：`src/main/main.js`
