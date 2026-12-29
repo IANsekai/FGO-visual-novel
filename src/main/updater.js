@@ -6,7 +6,7 @@ const { app, net } = require('electron');
 
 const DEFAULT_REPO = 'IANsekai/FGO-visual-novel';
 const DEFAULT_BRANCH = 'main';
-const FALLBACK_VERSION = '1.0.0';
+const FALLBACK_VERSION = '1.0.1';
 
 // 允许被 GitHub 更新器覆盖的源码路径白名单（绝对不触碰 data/、node_modules/、dist/、.git/）
 function isAllowedUpdateFile(repoPath) {
@@ -167,17 +167,19 @@ class GitHubUpdater {
 
   isOverrideStale(state, pkg) {
     if (!state || !state.installedVersion) return false;
-    const bundledVersion = pkg.version || FALLBACK_VERSION;
-    const versionDiff = this.compareSemver(bundledVersion, state.installedVersion);
-    if (versionDiff !== 0) return versionDiff > 0;
-
-    // 同一版本重新打包时，以构建时间判断安装包是否比旧覆盖层更新。
+    // A full installer always carries a matching renderer. Compare real build
+    // times first so a newer full installer supersedes an older renderer-only
+    // override even when the version number was reset (for example 2.8.1 -> 1.0.0).
     const builtAt = Date.parse(pkg.buildDate || '');
     const updatedAt = Date.parse(state.updatedAt || '');
     if (Number.isFinite(builtAt) && Number.isFinite(updatedAt)) {
       return builtAt > updatedAt;
     }
-    return false;
+
+    // Older builds may not have buildDate; keep the semver fallback.
+    const bundledVersion = pkg.version || FALLBACK_VERSION;
+    const versionDiff = this.compareSemver(bundledVersion, state.installedVersion);
+    return versionDiff > 0;
   }
 
   getRendererEntryPath() {
@@ -485,10 +487,14 @@ class GitHubUpdater {
         }
       }
 
+      if (app.isPackaged && skippedMainChanges) {
+        // A renderer-only overlay cannot provide new IPC/preload capabilities.
+        // Refuse the partial update instead of later advertising the target
+        // version while the installed core still lacks those capabilities.
+        throw new Error('本次更新包含主进程或预加载代码变更，安装版无法通过前端热更新安全生效；请下载并安装最新版完整安装包。');
+      }
       if (app.isPackaged && downloadedFiles.length === 0) {
-        throw new Error(skippedMainChanges
-          ? '本次更新包含主进程/预加载代码变更，安装版无法直接热更新；请安装新版安装包。'
-          : '本次更新不包含需要热更新的界面文件');
+        throw new Error('本次更新不包含需要热更新的界面文件');
       }
 
       // 全部文件校验下载完成后，统一原子落盘，避免写一半损坏程序

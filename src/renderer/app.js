@@ -4139,8 +4139,13 @@ $('btn-open-datadir').addEventListener('click', () => { if (desktop) desktop.ope
 $('btn-change-resource-dir').addEventListener('click', async () => {
   if (!desktop || app.isTransitioning) return;
   if (typeof desktop.changeResourceDir !== 'function') {
-    setDmStorageNotice('更改资源目录需要安装 v2.7.0 或更新版本。', 'warning');
-    setStatus('当前程序不支持更改资源目录。');
+    let coreVersion = '';
+    try {
+      const cfg = await desktop.getUpdaterConfig();
+      coreVersion = cfg && cfg.bundledVersion ? ` v${cfg.bundledVersion}` : '';
+    } catch (_) {}
+    setDmStorageNotice(`当前安装核心${coreVersion}不包含更改资源目录所需的主进程接口；仅界面热更新不会补齐该功能，请下载并安装完整安装包后重试。`, 'warning');
+    setStatus('当前安装核心不支持更改资源目录，请安装完整安装包。');
     return;
   }
   if (!app.isTitleVisible) {
@@ -4474,11 +4479,11 @@ function shortSha(sha) {
 
 function formatBuildVersion(version, sha) {
   const short = shortSha(sha);
-  return `v${version || '1.0.0'}${short ? ` (${short})` : ''}`;
+  return `v${version || '1.0.1'}${short ? ` (${short})` : ''}`;
 }
 
 function applyVersionInfo(cfg) {
-  const version = (cfg && cfg.currentVersion) || '1.0.0';
+  const version = (cfg && cfg.currentVersion) || '1.0.1';
   const sha = cfg && (cfg.currentSha || cfg.installedSha || cfg.bundledSha);
   const label = formatBuildVersion(version, sha);
   const footer = $('title-version');
