@@ -7,7 +7,10 @@ export function executeSoundCommand(ins: Instruction, ctx: CommandContext): bool
   const { tag } = ins, p = ins.params.map(unquote), state = ctx.stage.audio;
   if (tag === "keepSubBgmOn" || tag === "keepSubBgmOff") { state.keepSubBgm = Math.max(0, state.keepSubBgm + (tag.endsWith("On") ? 1 : -1)); return true; }
   if (tag === "bgm" || tag === "subBgm") {
-    const volume = p.length >= 3 ? n(p[2], 1) : n(p[1], 1), fade = p.length >= 3 ? sec(p[1], 0) : 0;
+    // WebAudio/HTMLMediaElement volume is limited to [0, 1]. Some scripts use
+    // values above 1 (for example 1.5); passing those through reaches
+    // HTMLMediaElement.volume and throws, which unmounts the reader.
+    const volume = Math.max(0, Math.min(1, p.length >= 3 ? n(p[2], 1) : n(p[1], 1))), fade = p.length >= 3 ? sec(p[1], 0) : 0;
     if (tag === "bgm") { state.bgm = p[0] ?? null; state.bgmVolume = p.length > 1 ? volume : null; state.fade = fade; ctx.stage.touch(); }
     else ctx.emitAudio({ kind: "play", channel: "subBgm", name: p[0], volume, fadeIn: fade, loop: true });
     return true;

@@ -3,6 +3,7 @@ import { fallbackBgmUrl, getBgmCatalog } from "../data/atlas";
 import type { BgmEntry, Region } from "../types";
 
 type AudioStatus = "idle" | "locked" | "loading" | "playing" | "error";
+const clampVolume = (value: number) => Math.max(0, Math.min(1, Number.isFinite(value) ? value : 1));
 /** Owned by App so a next-story remount can retain the actual playback position. */
 export class BgmPlaybackSession {
   enabled = true;
@@ -51,14 +52,14 @@ export function useBgm({
   const [error, setError] = useState("");
   const [localFailed, setLocalFailed] = useState(false);
   const playback = useMemo(() => session ?? new BgmPlaybackSession(), [session]);
-  playback.volume = volume;
+  playback.volume = clampVolume(volume);
   const playersRef = useMemo(() => ({ get current() { return playback.players; }, set current(value: HTMLAudioElement[]) { playback.players = value; } }), [playback]);
   const currentPlayerRef = useMemo(() => ({ get current() { return playback.currentIndex; }, set current(value: number) { playback.currentIndex = value; } }), [playback]);
   const currentFileRef = useMemo(() => ({ get current() { return playback.file; }, set current(value: string | null) { playback.file = value; } }), [playback]);
   const currentUrlRef = useMemo(() => ({ get current() { return playback.url; }, set current(value: string | null) { playback.url = value; } }), [playback]);
   const fadeTokenRef = useMemo(() => ({ get current() { return playback.fadeToken; }, set current(value: number) { playback.fadeToken = value; } }), [playback]);
-  const mutedRef = useRef(muted), volumeRef = useRef(volume);
-  mutedRef.current = muted; volumeRef.current = volume;
+  const mutedRef = useRef(muted), volumeRef = useRef(clampVolume(volume));
+  mutedRef.current = muted; volumeRef.current = clampVolume(volume);
   useEffect(() => {
     for (const player of playersRef.current) {
       if (paused) player.pause();
@@ -163,7 +164,7 @@ export function useBgm({
       currentPlayerRef.current >= 0
     ) {
       const current = players[currentPlayerRef.current];
-      current.volume = muted ? 0 : volume;
+      current.volume = muted ? 0 : volumeRef.current;
       if (current.paused) {
         current.play().then(() => setStatus("playing")).catch(() => setStatus("error"));
       }
@@ -198,7 +199,7 @@ export function useBgm({
         const fade = (time: number) => {
           if (token !== fadeTokenRef.current) return;
           const progress = fadeSeconds <= 0 ? 1 : Math.max(0, Math.min(1, (time - startedAt) / (fadeSeconds * 1000)));
-          next.volume = (mutedRef.current ? 0 : volumeRef.current) * progress;
+      next.volume = (mutedRef.current ? 0 : volumeRef.current) * progress;
           if (previous) previous.volume = previousStart * (1 - progress);
           if (progress < 1) requestAnimationFrame(fade);
           else previous?.pause();

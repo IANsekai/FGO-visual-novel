@@ -191,10 +191,28 @@ export function executeStageCommand(instruction: Instruction, ctx: CommandContex
     switch (base) {
       case "subCameraOn": {
         const count = Math.min(4, Math.max(1, number(a[0], 1)));
-        for (let i = 0; i < count; i++) stage.subLayer(`#${String.fromCharCode(65 + i)}`).cameraEnabled = true;
-        group.cameraEnabled = true; break;
+        // RenderCameraSubStart starts exactly subLayerCount windows. A later
+        // subCameraOn may reduce the count without an intervening Off, so the
+        // groups outside the new count must stop rendering as well.
+        for (let i = 0; i < 4; i++) {
+          stage.subLayer(`#${String.fromCharCode(65 + i)}`).cameraEnabled = i < count;
+        }
+        break;
       }
-      case "subCameraOff": group.cameraEnabled = false; break;
+      case "subCameraOff": {
+        // RenderCameraSubQuit stops every sub-camera, not just the group named
+        // by the command's implicit "#A". Leaving visible/alpha behind lets an
+        // old fade-in resurface the next time subCameraOn starts the windows.
+        // Cancel the alpha track first so a pending fade cannot revive a group
+        // after the quit.
+        for (const layer of stage.subLayers.values()) {
+          tweens.cancel(`sub:${layer.key}:alpha`);
+          layer.cameraEnabled = false;
+          layer.visible = false;
+          layer.alpha = 0;
+        }
+        break;
+      }
       case "subCameraHome": animate(ctx, prefix + "camera", group.camera, { ...homeTransform() }, positive(a[0], 0)); break;
       case "subCameraMove": case "subCameraMoveEase": {
         const ease = base.endsWith("Ease"), point = resolvePlacement(a[ease ? 0 : 1]);

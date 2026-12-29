@@ -4,13 +4,13 @@
 
 ## 下载安装包
 
-[**⬇️ 点击下载 Windows 安装包（FGO-VN-Setup-2.8.0.exe）**](https://github.com/IANsekai/FGO-visual-novel/releases/latest/download/FGO-VN-Setup-2.8.0.exe)
+[**⬇️ 点击下载 Windows 安装包（FGO-VN-Setup-2.8.1.exe）**](https://github.com/IANsekai/FGO-visual-novel/releases/latest/download/FGO-VN-Setup-2.8.1.exe)
 
-点击上方链接即可直接下载（Windows 10/11 x64）。如果下载没有开始，也可以在仓库右侧的 **Releases → v2.8.0 → Assets** 中找到并下载 `FGO-VN-Setup-2.8.0.exe`。
+点击上方链接即可直接下载（Windows 10/11 x64）。如果下载没有开始，也可以在仓库右侧的 **Releases → v2.8.1 → Assets** 中找到并下载 `FGO-VN-Setup-2.8.1.exe`。
 
 ## 普通用户：运行安装程序
 
-1. 运行获取到的 `FGO-VN-Setup-2.8.0.exe`。
+1. 运行获取到的 `FGO-VN-Setup-2.8.1.exe`。
 2. 按向导选择安装位置，等待安装完成后客户端会自动启动，并创建桌面与开始菜单快捷方式。
 3. 以后从桌面或开始菜单打开「FGO 剧情视觉小说」即可使用。
 
@@ -30,6 +30,10 @@
 - 客户端支持脚本中的 `movie` / `criMovie` 过场动画：自动播放，播完后继续剧情；可跳过动画会提供跳过按钮，不可跳过的重要演出会保持播放，离线资源缺失或加载失败时会明确提示。
 - 阅读内核已替换为基于 AGPL-3.0-only 的开源 `FGO_Reader` ADV 引擎：支持真实时间轴、`charaMoveEase`/`charaMoveScaleEase` 缓动、`charaDepth`/`charaScale`/`charaRoll`、`sceneSet` 与 `imageSet` 独立图层、`charaFadein` 位置参数、子层/子镜头、相机、遮罩、转场和进度条。终章第 9 节不再把特殊背景压成静态 CSS，第 6 节过场动画与第 9 节 `talk_mov376` 仍按小节对应。
 - 修复了上游引擎对 `[skip true]` 的误读：该指令只表示“允许跳过”，不再导致剧情未经点击就自动越过未读对白。工具栏的跳读按钮会遵循脚本中的跳过许可。
+- 阅读界面常驻「返回标题」和「存档/读档」（Ctrl+S）入口；打开存档面板前会先写入当前 ADV 精确进度，并临时调整阅读器层级，让现有的 12 个存档槽与自动存档都可用于当前引擎；读取后恢复原章节、剧本和选择轨迹。
+- 修复子层生命周期：`subCameraOff` 现在会停止全部子相机、清除可见性与透明度并取消尚未完成的淡入，`subCameraOn` 也会收缩渲染窗口数量，避免旧子层在后续演出中“复活”为矩形贴片。
+- 修复 `imageSet` 图层锚点：`sceneSet` 背景与 `imageSet` 图片现在使用各自的原生几何；图片类图层以脚本槽位为中心放置 1024×1024 图框，修正终章第 6/9 节 CG 仅露出边缘、人物/背景错位的问题。
+- 修复脚本 BGM 音量高于 1 时写入 `HTMLMediaElement.volume` 抛错并导致阅读器退出的问题；音频边界现在统一把音量限制到 `[0, 1]`。
 - 阅读引擎会优先使用 D 盘资源目录里的背景、特殊图层、立绘合并图、影片和 BGM；缺少的资源才按当前网络模式请求 Atlas。
 - 章节内的小节按 `quest.priority` 从高到低排序，而不是按地图 `spots` 或 quest id 排序；标题会清理 `[dl:...]` 等游戏标记（例如第 5 节恢复为 `Ø.`），带 `branch` 的同剧本重复项不会重复列出。终章等结构明确的章节会按官方小节号显示，前情提要与附属战单独标记并排除在正式节数之外；旧存档和阅读进度通过 `questId` 自动迁移，终章第 9 节为「异闻带宇宙」。
 - 游戏过程中的「🏠 主菜单」按钮会先保存当前阅读位置，再返回标题画面。
@@ -52,6 +56,12 @@ npm start
 
 ```bash
 npm run build:reader
+```
+
+ADV 回归测试覆盖子层关闭/重启、淡入取消和音量限幅：
+
+```bash
+npm run test:adv
 ```
 
 旧的批处理启动/打包脚本已移除；开发和构建统一使用 npm 命令。
@@ -79,7 +89,7 @@ npm run build:win
 
 ## 版本
 
-- 当前版本：`2.8.0`
+- 当前版本：`2.8.1`
 - 源码入口：`src/main/main.js`
 
 ## 数据来源

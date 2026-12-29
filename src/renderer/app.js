@@ -1943,6 +1943,68 @@ async function handleReaderEngineExit() {
   showTitleScreen();
 }
 
+const READER_ENGINE_HOST_Z = '2147483000';
+const READER_ENGINE_SAVE_MODAL_Z = '90';
+let readerSaveModalObserver = null;
+
+function setReaderEngineLayer(behindSaveModal) {
+  const host = document.getElementById('fgo-reader-engine-host');
+  if (host) host.style.zIndex = behindSaveModal ? READER_ENGINE_SAVE_MODAL_Z : READER_ENGINE_HOST_Z;
+}
+
+function stopReaderSaveModalWatch() {
+  if (readerSaveModalObserver) {
+    readerSaveModalObserver.disconnect();
+    readerSaveModalObserver = null;
+  }
+}
+
+function watchReaderSaveModalClose() {
+  stopReaderSaveModalWatch();
+  const backdrop = $('saves-backdrop');
+  if (!backdrop) return;
+  readerSaveModalObserver = new MutationObserver(() => {
+    if (backdrop.style.display !== 'flex') {
+      stopReaderSaveModalWatch();
+      setReaderEngineLayer(false);
+    }
+  });
+  readerSaveModalObserver.observe(backdrop, { attributes: true, attributeFilter: ['style'] });
+}
+
+function closeReaderSaveModal() {
+  stopReaderSaveModalWatch();
+  const backdrop = $('saves-backdrop');
+  if (backdrop) backdrop.style.display = 'none';
+  setReaderEngineLayer(false);
+}
+
+async function openReaderEngineSaveManager() {
+  if (!app.readerEngineActive) return;
+  if (app.readerSaveTimer) {
+    clearTimeout(app.readerSaveTimer);
+    app.readerSaveTimer = null;
+  }
+  try {
+    if (app.readerEngineProgress) await commitAutoSaveAndProgress();
+  } catch (error) {
+    console.warn('Reader save flush failed:', error);
+  }
+  setReaderEngineLayer(true);
+  try {
+    await openSavesModal('slots');
+  } catch (error) {
+    setReaderEngineLayer(false);
+    showStageToast(`⚠️ 无法打开存档面板：${error.message}`, 'error');
+    return;
+  }
+  if ($('saves-backdrop').style.display !== 'flex') {
+    setReaderEngineLayer(false);
+    return;
+  }
+  watchReaderSaveModalClose();
+}
+
 async function advanceReaderToNextQuest(completedQuestId) {
   hideReaderEngineLoading();
   if (app.readerSaveTimer) {
@@ -2048,6 +2110,7 @@ async function launchReaderEngineForQuest(questIdx, options = {}) {
       legacyStepPtr: resume ? undefined : options.legacyStepPtr,
       nextSectionTitle: nextQuest ? getQuestCatalogLabel(nextQuest, questIdx + 1) : undefined,
       onExit: () => { void handleReaderEngineExit(); },
+      onOpenSaves: () => { void openReaderEngineSaveManager(); },
       onNextSection: nextQuest
         ? () => { void advanceReaderToNextQuest(quest.id); }
         : undefined,
@@ -4218,6 +4281,26 @@ window.addEventListener('keydown', (e) => {
   // Keep F5 as the existing quick-save entry point and let everything else
   // pass through to ReaderView instead of also advancing the legacy stage.
   if (app.readerEngineActive) {
+    if ($('saves-backdrop').style.display === 'flex') {
+      const target = e.target instanceof HTMLElement ? e.target : null;
+      const typing = Boolean(target?.closest('input, textarea, select, [role="textbox"]') || target?.isContentEditable);
+      if (e.code === 'Escape') {
+        e.preventDefault();
+        closeReaderSaveModal();
+        return;
+      }
+      // The note field must keep receiving text. Everything else in the modal
+      // should not leak into the reader shortcuts underneath it.
+      if (typing) return;
+      e.stopImmediatePropagation();
+      if (e.code === 'F5' || ((e.ctrlKey || e.metaKey) && e.code === 'KeyS')) e.preventDefault();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
+      e.preventDefault();
+      void openReaderEngineSaveManager();
+      return;
+    }
     if (e.code === 'F5') {
       e.preventDefault();
       performQuickSave();
@@ -4391,11 +4474,11 @@ function shortSha(sha) {
 
 function formatBuildVersion(version, sha) {
   const short = shortSha(sha);
-  return `v${version || '2.8.0'}${short ? ` (${short})` : ''}`;
+  return `v${version || '2.8.1'}${short ? ` (${short})` : ''}`;
 }
 
 function applyVersionInfo(cfg) {
-  const version = (cfg && cfg.currentVersion) || '2.8.0';
+  const version = (cfg && cfg.currentVersion) || '2.8.1';
   const sha = cfg && (cfg.currentSha || cfg.installedSha || cfg.bundledSha);
   const label = formatBuildVersion(version, sha);
   const footer = $('title-version');

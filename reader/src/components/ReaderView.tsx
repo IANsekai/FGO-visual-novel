@@ -127,6 +127,7 @@ interface ReaderViewProps {
   gameState?: GameStateProvider;
   onNext: () => void;
   onExit: () => void;
+  onOpenSaves?: () => void;
   onProgress?: (progress: {
     phase: string;
     position: number;
@@ -266,6 +267,7 @@ export function ReaderView({
   nextStory,
   onNext,
   onExit,
+  onOpenSaves,
   onProgress,
   audioContinuations,
   bgmSession,
@@ -1356,7 +1358,9 @@ export function ReaderView({
           <>
             <header className="reader-header" onClick={(event) => event.stopPropagation()}>
               <div className="reader-title-block">
-                <button className="round-tool" onClick={onExit} aria-label="返回目录"><ArrowLeft size={19} /></button>
+                <button className="reader-tool reader-title-exit" onClick={onExit} title="返回标题" aria-label="返回标题">
+                  <ArrowLeft size={16} /><span>返回标题</span>
+                </button>
                 <div>
                   <small>{story.subtitle || `${story.region} / STORY RECORD`}</small>
                   <strong>{story.title}</strong>
@@ -1370,6 +1374,14 @@ export function ReaderView({
                   onClick={handleGoBack}
                   disabled={!snapshot.canGoBack}
                 />
+                {onOpenSaves && (
+                  <ToggleButton
+                    label="存档/读档"
+                    shortcut="Ctrl+S"
+                    icon={<Save size={16} />}
+                    onClick={onOpenSaves}
+                  />
+                )}
                 {!snapshot.policy.hideLog && <ToggleButton label="记录" shortcut="L" icon={<MessageSquareText size={16} />} onClick={() => setPanel("log")} />}
                 {japaneseStoryLoaded && (
                   <ToggleButton

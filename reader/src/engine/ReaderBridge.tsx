@@ -67,6 +67,7 @@ export interface OpenReaderOptions {
   legacyStepPtr?: number;
   nextSectionTitle?: string;
   onExit: () => void;
+  onOpenSaves?: () => void;
   onNextSection?: () => void;
   onProgress?: (progress: ReaderEngineProgress) => void;
 }
@@ -352,6 +353,7 @@ function ReaderRoot({ options }: { options: OpenReaderOptions }) {
       nextStory={nextStory}
       onNext={onNext}
       onExit={options.onExit}
+      onOpenSaves={options.onOpenSaves}
       onProgress={reportProgress}
     />
   );

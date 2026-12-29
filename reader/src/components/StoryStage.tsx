@@ -71,7 +71,7 @@ function SubSurface({ layer, region, children }: { layer: SubLayerState; region:
         <feMerge><feMergeNode /><feMergeNode in="SourceGraphic" /></feMerge>
       </filter>
     </defs></svg>}
-    <div className={`adv-sub-layer${edgeMask ? " adv-sub-layer-masked" : ""}`} data-group={layer.key} data-mask={layer.mask ?? undefined} data-mask-state={!needsMask ? "none" : maskUrl ? "ready" : maskFailed ? "failed" : "loading"} style={style}>
+    <div className={`adv-sub-layer${edgeMask ? " adv-sub-layer-masked" : ""}`} data-group={layer.key} data-mask={layer.mask ?? undefined} data-mask-state={!needsMask ? "none" : maskUrl ? "ready" : maskFailed ? "failed" : "loading"} style={{ ...style, display: layer.cameraEnabled ? undefined : "none" }}>
       <div className="adv-camera-root adv-sub-mask" style={maskStyle}>
         <div className="adv-camera-root" style={{ transform: transform(layer.stretch) }}><div className="adv-camera-root" style={{ transform: layer.cameraEnabled ? transform(layer.camera) : undefined, transformOrigin: pivotOrigin(layer.camera.pivot), filter: cameraFilterCss(layer.camera.filter) }}>{children}</div></div>
       </div>
