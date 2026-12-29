@@ -5,6 +5,7 @@ const { Readable } = require('stream');
 const { app, BrowserWindow, ipcMain, protocol, shell } = require('electron');
 const { LocalStorageManager } = require('./storage');
 const { ChapterDownloader } = require('./downloader');
+const { GitHubUpdater } = require('./updater');
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -51,6 +52,7 @@ function resolvePortableDataDir() {
 let mainWindow = null;
 let storage = null;
 let downloader = null;
+let updater = null;
 
 function sendToRenderer(channel, payload) {
   if (mainWindow && !mainWindow.isDestroyed()) {
@@ -71,9 +73,7 @@ function registerLocalAssetProtocol() {
       } catch (_) {
         return new Response('Not Found', { status: 404 });
       }
-      if (!stat.isFile()) {
-        return new Response('Not Found', { status: 404 });
-      }
+      if (!stat.isFile()) return new Response('Not Found', { status: 404 });
 
       const ext = path.extname(fullPath).toLowerCase();
       const contentType = MIME_MAP[ext] || 'application/octet-stream';
@@ -171,7 +171,7 @@ function registerIpcHandlers() {
   ipcMain.handle('storage:getLocalBgmCatalog', () => storage.getLocalBgmCatalog());
   ipcMain.handle('storage:getLocalAssetIndex', () => storage.getLocalAssetIndex());
 
-  // 存档与章节阅读进度 IPC
+  // 存档与进度
   ipcMain.handle('saves:getAll', () => storage.getSaves());
   ipcMain.handle('saves:saveSlot', (_, slotKey, record) => storage.saveSlot(slotKey, record));
   ipcMain.handle('saves:updateNote', (_, slotKey, note) => storage.updateSaveNote(slotKey, note));
@@ -179,16 +179,12 @@ function registerIpcHandlers() {
   ipcMain.handle('progress:getAll', () => storage.getReadingProgress());
   ipcMain.handle('progress:updateChapter', (_, warId, patch) => storage.updateChapterProgress(warId, patch));
 
-  // 全服章节目录拉取与下载队列 IPC
+  // 全章节目录与批量下载
   ipcMain.handle('catalog:syncWars', () => downloader.syncWarCatalog());
-
-  ipcMain.handle('download:start', async (_, warId) => {
-    return downloader.downloadChapter(warId, (progress) => {
-      sendToRenderer('download:progress', progress);
-    });
+  ipcMain.handle('download:start', (_, warId) => {
+    return downloader.downloadChapter(warId, (progress) => sendToRenderer('download:progress', progress));
   });
-
-  ipcMain.handle('download:startBatch', async (_, warIds, options) => {
+  ipcMain.handle('download:startBatch', (_, warIds, options) => {
     return downloader.downloadBatch(
       warIds,
       (progress) => sendToRenderer('download:progress', progress),
@@ -196,10 +192,27 @@ function registerIpcHandlers() {
       options
     );
   });
-
   ipcMain.handle('download:cancel', (_, warId) => downloader.cancel(warId));
   ipcMain.handle('download:cancelAll', () => downloader.cancelAll());
   ipcMain.handle('download:deleteChapter', (_, warId) => storage.deleteChapter(warId));
+
+  // GitHub 在线拉取更新
+  ipcMain.handle('updater:getConfig', () => updater.getConfig());
+  ipcMain.handle('updater:check', (_, repo, branch) => updater.checkForUpdate(repo, branch));
+  ipcMain.handle('updater:apply', (_, payload) => {
+    return updater.applyUpdate(payload, (progress) => sendToRenderer('updater:progress', progress));
+  });
+  ipcMain.handle('updater:resetOverride', () => updater.resetOverride());
+  ipcMain.handle('updater:relaunch', () => {
+    app.relaunch();
+    app.exit(0);
+  });
+  ipcMain.handle('shell:openExternal', (_, url) => {
+    if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
+      return shell.openExternal(url);
+    }
+    return false;
+  });
 }
 
 function createWindow() {
@@ -210,7 +223,7 @@ function createWindow() {
     minHeight: 700,
     backgroundColor: '#0f1117',
     autoHideMenuBar: true,
-    title: 'FGO 剧情视觉小说客户端 v2',
+    title: 'FGO 剧情视觉小说客户端 v2.1',
     webPreferences: {
       preload: path.join(__dirname, '..', 'preload', 'preload.js'),
       contextIsolation: true,
@@ -219,14 +232,16 @@ function createWindow() {
     }
   });
 
-  mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+  mainWindow.loadFile(updater.getRendererEntryPath());
 }
 
 app.whenReady().then(() => {
+  const appRootDir = path.resolve(__dirname, '..', '..');
   const dataDir = resolvePortableDataDir();
   storage = new LocalStorageManager(dataDir);
   storage.ensureDirsSync();
   downloader = new ChapterDownloader(storage);
+  updater = new GitHubUpdater(storage, appRootDir);
 
   registerLocalAssetProtocol();
   registerIpcHandlers();

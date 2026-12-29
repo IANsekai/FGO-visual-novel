@@ -18,7 +18,6 @@ contextBridge.exposeInMainWorld('fgoDesktop', {
   getLocalBgmCatalog: () => ipcRenderer.invoke('storage:getLocalBgmCatalog'),
   getLocalAssetIndex: () => ipcRenderer.invoke('storage:getLocalAssetIndex'),
 
-  // 存档与进度
   getSaves: () => ipcRenderer.invoke('saves:getAll'),
   saveSlot: (slotKey, record) => ipcRenderer.invoke('saves:saveSlot', slotKey, record),
   updateSaveNote: (slotKey, note) => ipcRenderer.invoke('saves:updateNote', slotKey, note),
@@ -26,13 +25,20 @@ contextBridge.exposeInMainWorld('fgoDesktop', {
   getReadingProgress: () => ipcRenderer.invoke('progress:getAll'),
   updateChapterProgress: (warId, patch) => ipcRenderer.invoke('progress:updateChapter', warId, patch),
 
-  // 全章节目录与批量下载
   syncWarCatalog: () => ipcRenderer.invoke('catalog:syncWars'),
   startDownload: (warId) => ipcRenderer.invoke('download:start', warId),
   startBatchDownload: (warIds, options) => ipcRenderer.invoke('download:startBatch', warIds, options),
   cancelDownload: (warId) => ipcRenderer.invoke('download:cancel', warId),
   cancelAllDownloads: () => ipcRenderer.invoke('download:cancelAll'),
   deleteChapter: (warId) => ipcRenderer.invoke('download:deleteChapter', warId),
+
+  // GitHub 在线更新
+  getUpdaterConfig: () => ipcRenderer.invoke('updater:getConfig'),
+  checkUpdate: (repo, branch) => ipcRenderer.invoke('updater:check', repo, branch),
+  applyUpdate: (payload) => ipcRenderer.invoke('updater:apply', payload),
+  resetUpdateOverride: () => ipcRenderer.invoke('updater:resetOverride'),
+  relaunchApp: () => ipcRenderer.invoke('updater:relaunch'),
+  openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
 
   onDownloadProgress: (callback) => {
     const listener = (_, payload) => callback(payload);
@@ -44,5 +50,11 @@ contextBridge.exposeInMainWorld('fgoDesktop', {
     const listener = (_, payload) => callback(payload);
     ipcRenderer.on('download:batchProgress', listener);
     return () => ipcRenderer.removeListener('download:batchProgress', listener);
+  },
+
+  onUpdaterProgress: (callback) => {
+    const listener = (_, payload) => callback(payload);
+    ipcRenderer.on('updater:progress', listener);
+    return () => ipcRenderer.removeListener('updater:progress', listener);
   }
 });

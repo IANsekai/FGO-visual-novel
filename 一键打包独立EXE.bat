@@ -28,7 +28,7 @@ if not exist "%~dp0node_modules\electron-builder" (
     )
 )
 
-echo [步骤 2/2] 正在编译生成独立绿色版 .exe（无需 Node.js 即可运行）...
+echo [步骤 2/2] 正在编译生成独立绿色版 .exe（已跳过 winCodeSign 权限限制）...
 call npm run build:win-portable
 if %errorlevel% neq 0 (
     echo [错误] 打包失败，请查看上方报错信息。
@@ -37,8 +37,6 @@ if %errorlevel% neq 0 (
 )
 
 echo.
-echo ========================================================
-echo   打包成功！产物位于 dist 文件夹中，即将自动打开。
-echo ========================================================
+echo 打包成功！产物位于 dist 文件夹中，即将自动打开。
 explorer "%~dp0dist"
 pause

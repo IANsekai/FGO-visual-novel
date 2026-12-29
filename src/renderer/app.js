@@ -315,15 +315,23 @@ class SpriteManager {
     return promise;
   }
 
+  /*
+    FGO CharaFigure _merged.png 真实布局规范（v2.1 核心修复）：
+    1. 表情切片 faceSize 固定为 256×256（不会随 2048px 宽图翻倍！仅极少数 <=512px 小图为 128）。
+       - 标准图（W=1024）：每行 4 张表情（1024/256=4）
+       - 宽画幅图（W=2048，如黑贞/贞德等持旗角色）：每行 8 张表情（2048/256=8）
+    2. 立绘主体高度 bodyH 为 768px（绝大多数标准/宽画幅角色）或 1024px（部分高画幅持旗角色，如贞德）。
+    3. 必须优先验证 bodyH=768；若 y=768 行并非表情贴图（如高画幅角色的裙摆/空白），再验证 bodyH=1024，
+       且限制脸部搜索区域在人物上半身，防止误把 768 行的表情当成身体去匹配。
+  */
   analyzeSprite(assetId, img, corsOk) {
     const W = img.naturalWidth;
     const H = img.naturalHeight;
     if (!W || !H) return null;
 
-    const scale = W / 1024;
-    const stdBodyH = Math.round(768 * scale);
-    const faceSize = Math.max(64, Math.round(256 * scale));
-    const trimPx = Math.round(6 * scale);
+    const faceSize = W <= 512 ? 128 : 256;
+    const trimPx = 6;
+    const stdBodyH = W <= 512 ? Math.min(H, 384) : Math.min(H, 768);
 
     const baseInfo = {
       assetId,
@@ -331,8 +339,8 @@ class SpriteManager {
       corsOk,
       width: W,
       height: H,
-      bodyH: Math.min(H, stdBodyH),
-      drawH: Math.min(H, Math.max(1, stdBodyH - trimPx)),
+      bodyH: stdBodyH,
+      drawH: H > stdBodyH ? Math.max(1, stdBodyH - trimPx) : H,
       faceSize,
       cols: Math.max(1, Math.floor(W / faceSize)),
       maxFaces: 0,
@@ -340,8 +348,16 @@ class SpriteManager {
       nonEmptyCache: new Map()
     };
 
+    // 1. 优先命中 v2 持久化缓存坐标（自动跳过旧版 v1 错误缓存）
     const cachedOffset = localIndex.faceOffsets[assetId];
-    if (corsOk && cachedOffset && cachedOffset.width === W && cachedOffset.height === H) {
+    if (
+      corsOk &&
+      cachedOffset &&
+      cachedOffset.v === 2 &&
+      cachedOffset.width === W &&
+      cachedOffset.height === H &&
+      cachedOffset.faceSize === faceSize
+    ) {
       baseInfo.bodyH = cachedOffset.bodyH;
       baseInfo.drawH = cachedOffset.drawH;
       baseInfo.faceOffset = cachedOffset.faceOffset;
@@ -350,29 +366,67 @@ class SpriteManager {
       return baseInfo;
     }
 
+    // 高度不足以容纳 1 行表情切片时，直接完整显示原图
     if (!corsOk || H < stdBodyH + Math.round(faceSize * 0.9)) {
+      if (H <= 1024 && H < stdBodyH + faceSize) {
+        baseInfo.bodyH = H;
+        baseInfo.drawH = H;
+      }
       return baseInfo;
     }
 
     try {
-      let bestLayout = this.detectFaceOffsetForBodyH(img, W, H, stdBodyH, faceSize);
-      const altBodyH = Math.round(1024 * scale);
-      if ((!bestLayout || bestLayout.avgDiff > 42) && H >= altBodyH + faceSize) {
-        const altLayout = this.detectFaceOffsetForBodyH(img, W, H, altBodyH, faceSize);
-        if (altLayout && (!bestLayout || altLayout.avgDiff < bestLayout.avgDiff - 8)) {
-          bestLayout = altLayout;
+      let chosenLayout = null;
+
+      // 先检测最常见的 bodyH = 768（若 W<=512 则为 384）
+      const layout768 = this.detectFaceOffsetForBodyH(img, W, H, stdBodyH, faceSize);
+
+      if (layout768 && layout768.avgDiff < 30) {
+        // 误差极低，确认为标准 768 布局（含 2048x1536 黑贞等宽图）
+        chosenLayout = layout768;
+      } else {
+        // 768 行未强命中时，检测 bodyH = 1024（如 2048x1536 贞德等高画幅角色）
+        const altBodyH = W <= 512 ? 512 : 1024;
+        let layout1024 = null;
+        if (H >= altBodyH + faceSize) {
+          layout1024 = this.detectFaceOffsetForBodyH(img, W, H, altBodyH, faceSize);
+        }
+
+        if (layout1024 && (!layout768 || layout1024.avgDiff < layout768.avgDiff - 5)) {
+          chosenLayout = layout1024;
+        } else if (layout768) {
+          chosenLayout = layout768;
         }
       }
 
-      if (bestLayout && bestLayout.avgDiff < 85) {
-        baseInfo.bodyH = bestLayout.bodyH;
-        baseInfo.drawH = Math.min(H, Math.max(1, bestLayout.bodyH - trimPx));
+      if (chosenLayout && chosenLayout.avgDiff < 75) {
+        baseInfo.bodyH = chosenLayout.bodyH;
+        baseInfo.drawH = Math.min(H, Math.max(1, chosenLayout.bodyH - trimPx));
         baseInfo.faceOffset = {
-          x: bestLayout.x,
-          y: bestLayout.y,
-          avgDiff: Math.round(bestLayout.avgDiff * 10) / 10,
-          refTileIdx: bestLayout.refTileIdx
+          x: chosenLayout.x,
+          y: chosenLayout.y,
+          avgDiff: Math.round(chosenLayout.avgDiff * 10) / 10,
+          refTileIdx: chosenLayout.refTileIdx
         };
+      } else if (H <= 1024) {
+        // 未检测到表情网格且图高 <=1024（常见于无差分的整张 CG/道具/怪物），保留整图
+        baseInfo.bodyH = H;
+        baseInfo.drawH = H;
+      } else {
+        // 高图但无明显模板命中（如纯黑影/特殊立绘），用相邻切片透明度重合度兜底判断 768 vs 1024
+        const looksLikeFaceRow768 = this.checkRowLooksLikeFaceGrid(img, W, H, stdBodyH, faceSize);
+        const altBodyH = W <= 512 ? 512 : 1024;
+        const looksLikeFaceRow1024 = (H >= altBodyH + faceSize)
+          ? this.checkRowLooksLikeFaceGrid(img, W, H, altBodyH, faceSize)
+          : false;
+
+        if (!looksLikeFaceRow768 && looksLikeFaceRow1024) {
+          baseInfo.bodyH = altBodyH;
+          baseInfo.drawH = Math.max(1, altBodyH - trimPx);
+        } else {
+          baseInfo.bodyH = stdBodyH;
+          baseInfo.drawH = Math.max(1, stdBodyH - trimPx);
+        }
       }
 
       const rows = Math.floor((H - baseInfo.bodyH) / faceSize);
@@ -380,8 +434,10 @@ class SpriteManager {
 
       if (desktop && baseInfo.faceOffset) {
         const entry = {
+          v: 2,
           width: W,
           height: H,
+          faceSize,
           bodyH: baseInfo.bodyH,
           drawH: baseInfo.drawH,
           faceOffset: baseInfo.faceOffset
@@ -397,6 +453,30 @@ class SpriteManager {
     return baseInfo;
   }
 
+  checkRowLooksLikeFaceGrid(img, W, H, rowY, faceSize) {
+    if (rowY + faceSize > H || W < faceSize * 2) return false;
+    const cv = document.createElement('canvas');
+    cv.width = 64;
+    cv.height = 32;
+    const ctx = cv.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(img, 0, rowY, faceSize, faceSize, 0, 0, 32, 32);
+    ctx.drawImage(img, faceSize, rowY, faceSize, faceSize, 32, 0, 32, 32);
+    const d0 = ctx.getImageData(0, 0, 32, 32).data;
+    const d1 = ctx.getImageData(32, 0, 32, 32).data;
+
+    let inter = 0;
+    let union = 0;
+    let c0 = 0;
+    for (let i = 3; i < d0.length; i += 4) {
+      const a0 = d0[i] >= 120;
+      const a1 = d1[i] >= 120;
+      if (a0) c0 += 1;
+      if (a0 && a1) inter += 1;
+      if (a0 || a1) union += 1;
+    }
+    return c0 >= 30 && union > 0 && (inter / union) >= 0.62;
+  }
+
   detectFaceOffsetForBodyH(img, W, H, bodyH, faceSize) {
     const sampleH = Math.min(H, bodyH + faceSize);
     const workCanvas = document.createElement('canvas');
@@ -408,8 +488,10 @@ class SpriteManager {
     const bodyData = ctx.getImageData(0, 0, W, bodyH).data;
     const cols = Math.max(1, Math.floor(W / faceSize));
 
+    // FGO 表情贴图总是从最左侧 tile 0 开始排列；仅当 tile 0 为空时才试 tile 1，避免误拿中间裙摆/旗帜当脸
     let bestOverall = null;
-    for (let tileIdx = 0; tileIdx < Math.min(cols, 4); tileIdx++) {
+    const maxTryTiles = Math.min(cols, 2);
+    for (let tileIdx = 0; tileIdx < maxTryTiles; tileIdx++) {
       const sx = tileIdx * faceSize;
       const tileData = ctx.getImageData(sx, bodyH, faceSize, faceSize).data;
       const match = this.locateTileInBody(bodyData, W, bodyH, tileData, faceSize);
@@ -417,15 +499,18 @@ class SpriteManager {
         match.bodyH = bodyH;
         match.refTileIdx = tileIdx;
         if (!bestOverall || match.avgDiff < bestOverall.avgDiff) bestOverall = match;
-        if (match.avgDiff < 14) break;
+        if (match.avgDiff < 20) break;
       }
+      // 如果 tile 0 有像素但没匹配上，直接停止，不要去扫后面的 body 片段
+      if (tileIdx === 0 && bestOverall) break;
     }
     return bestOverall;
   }
 
   locateTileInBody(bodyPixels, W, bodyH, tilePixels, faceSize) {
     const maxX = W - faceSize;
-    const maxY = bodyH - faceSize;
+    // 人物头部不会出现在最底部的脚/膝盖区，限制 searchMaxY 防止 bodyH=1024 误匹配到 768 行的表情切片
+    const maxY = Math.min(bodyH - faceSize, bodyH > 768 ? 680 : bodyH - faceSize);
     if (maxX < 0 || maxY < 0) return null;
 
     const extractPoints = (step, minAlpha) => {
@@ -443,12 +528,33 @@ class SpriteManager {
 
     let coarsePts = extractPoints(8, 210);
     if (coarsePts.length < 24) coarsePts = extractPoints(4, 180);
-    if (coarsePts.length < 12) return null;
+    if (coarsePts.length < 18) return null;
+
+    // 过滤纯色色块（例如纯色旗面/阴影），真实脸部贴图必然具备明显的色彩方差
+    let rSum = 0;
+    let gSum = 0;
+    let bSum = 0;
+    for (let i = 0; i < coarsePts.length; i++) {
+      rSum += coarsePts[i].r;
+      gSum += coarsePts[i].g;
+      bSum += coarsePts[i].b;
+    }
+    const rMean = rSum / coarsePts.length;
+    const gMean = gSum / coarsePts.length;
+    const bMean = bSum / coarsePts.length;
+    let colorVar = 0;
+    for (let i = 0; i < coarsePts.length; i++) {
+      colorVar +=
+        Math.abs(coarsePts[i].r - rMean) +
+        Math.abs(coarsePts[i].g - gMean) +
+        Math.abs(coarsePts[i].b - bMean);
+    }
+    if (colorVar / coarsePts.length < 14) return null;
 
     let finePts = extractPoints(3, 215);
     if (finePts.length < 30) finePts = coarsePts;
-    if (finePts.length > 1000) {
-      const stride = Math.ceil(finePts.length / 1000);
+    if (finePts.length > 900) {
+      const stride = Math.ceil(finePts.length / 900);
       finePts = finePts.filter((_, i) => i % stride === 0);
     }
 
@@ -564,7 +670,7 @@ class SpriteManager {
   drawToCanvas(canvas, sprite, faceId, enableFace) {
     if (!canvas || !sprite) return;
     const targetW = sprite.width;
-    const targetH = Math.round((sprite.width * 762) / 1024);
+    const targetH = sprite.drawH;
 
     if (canvas.width !== targetW || canvas.height !== targetH) {
       canvas.width = targetW;
@@ -574,14 +680,8 @@ class SpriteManager {
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, targetW, targetH);
 
-    let bodyOffsetY = 0;
-    if (sprite.height < targetH) {
-      bodyOffsetY = targetH - sprite.height;
-      ctx.drawImage(sprite.img, 0, 0, sprite.width, sprite.height, 0, bodyOffsetY, sprite.width, sprite.height);
-    } else {
-      const srcH = Math.min(sprite.drawH, targetH);
-      ctx.drawImage(sprite.img, 0, 0, sprite.width, srcH, 0, 0, sprite.width, srcH);
-    }
+    // 严格按检测到的主体高度 drawH 绘制，绝不渲染下方任何一排表情贴图
+    ctx.drawImage(sprite.img, 0, 0, targetW, targetH, 0, 0, targetW, targetH);
 
     if (
       enableFace &&
@@ -601,7 +701,7 @@ class SpriteManager {
           sprite.faceSize,
           sprite.faceSize,
           sprite.faceOffset.x,
-          sprite.faceOffset.y + bodyOffsetY,
+          sprite.faceOffset.y,
           sprite.faceSize,
           sprite.faceSize
         );
@@ -1766,6 +1866,11 @@ function renderStage(state, currentNode) {
         div.style.display = 'none';
         return;
       }
+      // 按统一像素密度动态计算容器宽度与纵横比（2048px 宽图自动占 108% 宽，头身比例与 1024px 标准图完全一致）
+      const widthPct = (sprite.width / 1024) * 54;
+      div.style.width = `${widthPct}%`;
+      div.style.aspectRatio = `${sprite.width} / ${sprite.drawH}`;
+      div.style.bottom = sprite.bodyH >= 960 ? '-12%' : '-2%';
       div.style.display = 'flex';
       const activeFace = Number(div.dataset.faceId || '0');
       spriteManager.drawToCanvas(canvas, sprite, activeFace, app.faceCompositing);
@@ -2405,9 +2510,10 @@ async function showFaceInspector() {
     const section = document.createElement('div');
     section.style.marginBottom = '20px';
 
+    const sizeInfo = sprite ? `${sprite.width}×${sprite.height} (主体高 ${sprite.bodyH}, 切片 ${sprite.faceSize})` : '';
     const alignText = sprite && sprite.faceOffset
-      ? `对齐坐标：(${sprite.faceOffset.x}, ${sprite.faceOffset.y}) · 误差 ${sprite.faceOffset.avgDiff} · 已持久化 · 共 ${sprite.maxFaces} 格`
-      : '该立绘无可用表情差分';
+      ? `${sizeInfo} · 对齐 (${sprite.faceOffset.x}, ${sprite.faceOffset.y}) · 误差 ${sprite.faceOffset.avgDiff} · 共 ${sprite.maxFaces} 格`
+      : `${sizeInfo} · 该立绘无可用表情差分`;
 
     section.innerHTML = `
       <div style="font-weight:600;color:#8cc4ff;">槽位 ${escapeHtml(slot)} · ${escapeHtml(info.name || info.assetId)} (${escapeHtml(info.assetId)})</div>
@@ -2605,12 +2711,14 @@ window.addEventListener('keydown', (e) => {
   const anyModalOpen =
     $('dm-backdrop').style.display === 'flex' ||
     $('saves-backdrop').style.display === 'flex' ||
+    $('updater-backdrop').style.display === 'flex' ||
     $('modal-backdrop').style.display === 'flex';
 
   if (anyModalOpen) {
     if (e.code === 'Escape') {
       $('dm-backdrop').style.display = 'none';
       $('saves-backdrop').style.display = 'none';
+      $('updater-backdrop').style.display = 'none';
       $('modal-backdrop').style.display = 'none';
     }
     return;
@@ -2677,6 +2785,21 @@ async function bootstrap() {
       if ($('dm-backdrop').style.display === 'flex') renderDownloadManager();
       if (bState.statusText) setStatus(bState.statusText);
     });
+
+    desktop.onUpdaterProgress((prog) => {
+      $('upd-progress-wrap').style.display = 'flex';
+      $('upd-progress-fill').style.width = `${Math.max(0, Math.min(100, Number(prog.percent || 0)))}%`;
+      $('upd-progress-text').textContent = prog.message || '';
+    });
+
+    // 启动 3 秒后静默检查一次 GitHub 更新（纯离线模式下跳过）
+    setTimeout(() => {
+      if (!localIndex.offlineOnly) {
+        $('upd-repo-input').value = settings.updateRepo || 'IANsekai/FGO-visual-novel';
+        $('upd-branch-input').value = settings.updateBranch || 'main';
+        runCheckUpdate(true).catch(() => {});
+      }
+    }, 3000);
   }
 
   $('master-name').value = settings.masterName || '藤丸立香';
@@ -2717,5 +2840,150 @@ async function bootstrap() {
     showStageToast(`🔄 已恢复上次进度：${autoSave.questName || ''} (${startStep + 1}/${autoSave.totalSteps || '?'})`);
   }
 }
+
+// ==========================================
+// GitHub 在线增量更新面板
+// ==========================================
+const updaterState = {
+  config: null,
+  lastCheck: null
+};
+
+async function openUpdaterModal() {
+  $('updater-backdrop').style.display = 'flex';
+  if (!desktop) return;
+  const cfg = await desktop.getUpdaterConfig();
+  updaterState.config = cfg;
+  $('upd-repo-input').value = cfg.repo || 'IANsekai/FGO-visual-novel';
+  $('upd-branch-input').value = cfg.branch || 'main';
+  $('upd-local-info').textContent = `当前版本：v${cfg.currentVersion}${cfg.installedSha ? ` (${cfg.installedSha.slice(0, 7)})` : ''}`;
+  $('upd-mode-tag').textContent = cfg.isPackaged ? (cfg.hasOverride ? '🟢 便携版（已热更新）' : '便携版（支持前端热更）') : '🟢 源码模式（支持全量更新）';
+  $('upd-mode-tag').classList.add('local');
+  $('btn-upd-reset').style.display = (cfg.isPackaged && cfg.hasOverride) ? 'inline-block' : 'none';
+  $('btn-upd-relaunch').style.display = 'none';
+  $('upd-progress-wrap').style.display = 'none';
+
+  if (updaterState.lastCheck) {
+    renderUpdateCheckResult(updaterState.lastCheck);
+  }
+}
+
+function renderUpdateCheckResult(info) {
+  const box = $('upd-result');
+  const applyBtn = $('btn-upd-apply');
+  if (info.hasUpdate) {
+    $('update-dot').classList.add('show');
+    box.innerHTML = `
+      <div style="color:#96f0b6;font-weight:600;margin-bottom:4px;">🎉 发现新版本：v${escapeHtml(info.remoteVersion)} (${escapeHtml(info.remoteShortSha)})</div>
+      <div>最新提交：${escapeHtml(info.commitMessage || '无提交说明')}</div>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:3px;">更新时间：${escapeHtml(formatDateTime(info.commitDate))} · 当前版本：v${escapeHtml(info.currentVersion)}</div>
+    `;
+    applyBtn.disabled = false;
+    applyBtn.textContent = '⬇️ 立即拉取更新';
+  } else {
+    $('update-dot').classList.remove('show');
+    box.innerHTML = `
+      <div style="color:#8cc4ff;font-weight:600;margin-bottom:4px;">✅ 已是最新状态（远程 v${escapeHtml(info.remoteVersion)} · ${escapeHtml(info.remoteShortSha)}）</div>
+      <div>最新提交：${escapeHtml(info.commitMessage || '无提交说明')}</div>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:3px;">更新时间：${escapeHtml(formatDateTime(info.commitDate))}（如本地曾手动改坏文件，也可点击下方强制重新同步）</div>
+    `;
+    applyBtn.disabled = false;
+    applyBtn.textContent = '🔄 强制重新同步';
+  }
+}
+
+async function runCheckUpdate(silent = false) {
+  if (!desktop) return;
+  const repo = ($('upd-repo-input') && $('upd-repo-input').value.trim()) || 'IANsekai/FGO-visual-novel';
+  const branch = ($('upd-branch-input') && $('upd-branch-input').value.trim()) || 'main';
+  persistSettings({ updateRepo: repo, updateBranch: branch });
+
+  const checkBtn = $('btn-upd-check');
+  if (!silent) {
+    checkBtn.disabled = true;
+    checkBtn.textContent = '检查中…';
+    $('upd-result').textContent = `正在连接 GitHub (${repo} / ${branch}) 检查最新提交…`;
+  }
+
+  try {
+    const info = await desktop.checkUpdate(repo, branch);
+    updaterState.lastCheck = info;
+    if (info.hasUpdate) {
+      $('update-dot').classList.add('show');
+      if (silent) showStageToast(`🎉 检测到 GitHub 新更新 (v${info.remoteVersion})，点击顶部「🔄 更新」拉取`);
+    } else {
+      $('update-dot').classList.remove('show');
+    }
+    if (!silent || $('updater-backdrop').style.display === 'flex') {
+      renderUpdateCheckResult(info);
+    }
+  } catch (err) {
+    if (!silent) {
+      $('upd-result').innerHTML = `<span style="color:#ff9c9c;">检查更新失败：${escapeHtml(err.message)}</span>`;
+    }
+  } finally {
+    if (!silent) {
+      checkBtn.disabled = false;
+      checkBtn.textContent = '检查更新';
+    }
+  }
+}
+
+async function runApplyUpdate() {
+  if (!desktop) return;
+  const repo = $('upd-repo-input').value.trim() || 'IANsekai/FGO-visual-novel';
+  const branch = $('upd-branch-input').value.trim() || 'main';
+  const check = updaterState.lastCheck;
+
+  const applyBtn = $('btn-upd-apply');
+  applyBtn.disabled = true;
+  applyBtn.textContent = '更新中…';
+  $('upd-progress-wrap').style.display = 'flex';
+  $('upd-progress-fill').style.width = '5%';
+  $('upd-progress-text').textContent = '正在准备拉取更新…';
+
+  try {
+    const res = await desktop.applyUpdate({
+      repo,
+      branch,
+      remoteSha: check ? check.remoteSha : null,
+      remoteVersion: check ? check.remoteVersion : null
+    });
+    $('update-dot').classList.remove('show');
+    $('btn-upd-relaunch').style.display = 'inline-block';
+    let extraNote = '';
+    if (res.isPackaged && res.skippedMainChanges) {
+      extraNote = '<br><span style="color:#ffd98e;">提示：便携版已热更新界面与立绘引擎；本次提交还包含主进程文件改动，如需主进程同步可重新双击打包一次。</span>';
+    }
+    $('upd-result').innerHTML = `
+      <div style="color:#96f0b6;font-weight:600;">✅ 更新写入成功（共同步 ${res.updatedCount} 个源码文件）</div>
+      <div>点击右下角「🚀 立即重启生效」即可使用最新代码。${extraNote}</div>
+    `;
+  } catch (err) {
+    $('upd-result').innerHTML = `<span style="color:#ff9c9c;">拉取更新失败：${escapeHtml(err.message)}</span>`;
+    applyBtn.disabled = false;
+    applyBtn.textContent = '重试拉取更新';
+  }
+}
+
+$('btn-open-updater').addEventListener('click', openUpdaterModal);
+$('btn-close-updater').addEventListener('click', () => { $('updater-backdrop').style.display = 'none'; });
+$('updater-backdrop').addEventListener('click', (e) => {
+  if (e.target === $('updater-backdrop')) $('updater-backdrop').style.display = 'none';
+});
+$('btn-open-github-repo').addEventListener('click', () => {
+  const repo = $('upd-repo-input').value.trim() || 'IANsekai/FGO-visual-novel';
+  if (desktop) desktop.openExternal(`https://github.com/${repo}`);
+});
+$('btn-upd-check').addEventListener('click', () => runCheckUpdate(false));
+$('btn-upd-apply').addEventListener('click', runApplyUpdate);
+$('btn-upd-relaunch').addEventListener('click', () => {
+  if (desktop) desktop.relaunchApp();
+});
+$('btn-upd-reset').addEventListener('click', async () => {
+  if (!desktop) return;
+  await desktop.resetUpdateOverride();
+  desktop.relaunchApp();
+});
 
 bootstrap();

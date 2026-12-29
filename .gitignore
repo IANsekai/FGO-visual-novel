@@ -1,6 +1,11 @@
-﻿node_modules/
+# Electron 依赖与打包产物（不上传）
+node_modules/
 dist/
+
+# 本地离线下载的剧情/立绘/音频及个人存档（不上传）
 data/
+
+# 系统与日志杂项
 *.log
 .DS_Store
 Thumbs.db

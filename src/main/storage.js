@@ -63,14 +63,9 @@ class LocalStorageManager {
     await fsp.rename(tmpPath, filePath);
   }
 
-  // -----------------------------------------
-  // Manifest（已下载章节清单与引用计数）
-  // -----------------------------------------
   async getManifest() {
     const data = await this.readJson(this.paths.manifest, null);
-    if (data && typeof data === 'object' && data.chapters) {
-      return data;
-    }
+    if (data && typeof data === 'object' && data.chapters) return data;
     return { version: 1, chapters: {} };
   }
 
@@ -78,9 +73,6 @@ class LocalStorageManager {
     await this.writeJsonAtomic(this.paths.manifest, manifest);
   }
 
-  // -----------------------------------------
-  // Settings（全局偏好设置）
-  // -----------------------------------------
   async getSettings() {
     const defaults = {
       warId: 101,
@@ -91,7 +83,9 @@ class LocalStorageManager {
       bgmMuted: false,
       continuousMode: true,
       faceCompositing: true,
-      offlineOnly: false
+      offlineOnly: false,
+      updateRepo: 'IANsekai/FGO-visual-novel',
+      updateBranch: 'main'
     };
     const saved = await this.readJson(this.paths.settings, {});
     return { ...defaults, ...(saved || {}) };
@@ -104,9 +98,6 @@ class LocalStorageManager {
     return next;
   }
 
-  // -----------------------------------------
-  // Saves（视觉小说多槽位存档：自动存档 + 快速存档 + 12 手动槽）
-  // -----------------------------------------
   async getSaves() {
     const data = await this.readJson(this.paths.saves, null);
     if (data && typeof data === 'object') {
@@ -127,11 +118,9 @@ class LocalStorageManager {
       savedAt: record.savedAt || new Date().toISOString()
     };
 
-    if (slotKey === 'auto') {
-      saves.autoSave = enriched;
-    } else if (slotKey === 'quick') {
-      saves.quickSave = enriched;
-    } else {
+    if (slotKey === 'auto') saves.autoSave = enriched;
+    else if (slotKey === 'quick') saves.quickSave = enriched;
+    else {
       const k = String(slotKey);
       saves.slots[k] = { ...enriched, slotId: k };
     }
@@ -143,31 +132,21 @@ class LocalStorageManager {
   async updateSaveNote(slotKey, note) {
     const saves = await this.getSaves();
     const cleanNote = String(note || '').trim().slice(0, 60);
-    if (slotKey === 'quick' && saves.quickSave) {
-      saves.quickSave.note = cleanNote;
-    } else if (saves.slots[String(slotKey)]) {
-      saves.slots[String(slotKey)].note = cleanNote;
-    }
+    if (slotKey === 'quick' && saves.quickSave) saves.quickSave.note = cleanNote;
+    else if (saves.slots[String(slotKey)]) saves.slots[String(slotKey)].note = cleanNote;
     await this.writeJsonAtomic(this.paths.saves, saves);
     return saves;
   }
 
   async deleteSaveSlot(slotKey) {
     const saves = await this.getSaves();
-    if (slotKey === 'quick') {
-      saves.quickSave = null;
-    } else if (slotKey === 'auto') {
-      saves.autoSave = null;
-    } else {
-      delete saves.slots[String(slotKey)];
-    }
+    if (slotKey === 'quick') saves.quickSave = null;
+    else if (slotKey === 'auto') saves.autoSave = null;
+    else delete saves.slots[String(slotKey)];
     await this.writeJsonAtomic(this.paths.saves, saves);
     return saves;
   }
 
-  // -----------------------------------------
-  // Reading Progress（跨会话各章节阅读进度记录）
-  // -----------------------------------------
   async getReadingProgress() {
     const data = await this.readJson(this.paths.readingProgress, null);
     return data && typeof data === 'object' ? data : {};
@@ -209,9 +188,6 @@ class LocalStorageManager {
     return all;
   }
 
-  // -----------------------------------------
-  // Face Offsets（持久化表情拼脸坐标缓存）
-  // -----------------------------------------
   async getFaceOffsets() {
     if (this._faceOffsetsCache) return this._faceOffsetsCache;
     const loaded = await this.readJson(this.paths.faceOffsets, {});
@@ -222,9 +198,7 @@ class LocalStorageManager {
   async saveFaceOffset(assetId, entry) {
     const cache = await this.getFaceOffsets();
     cache[String(assetId)] = entry;
-    if (this._faceOffsetWriteTimer) {
-      clearTimeout(this._faceOffsetWriteTimer);
-    }
+    if (this._faceOffsetWriteTimer) clearTimeout(this._faceOffsetWriteTimer);
     this._faceOffsetWriteTimer = setTimeout(() => {
       this.writeJsonAtomic(this.paths.faceOffsets, cache).catch((err) => {
         console.warn('保存 face_offsets.json 失败:', err);
@@ -233,9 +207,6 @@ class LocalStorageManager {
     return true;
   }
 
-  // -----------------------------------------
-  // 章节、全服目录、剧本、BGM 目录本地读写
-  // -----------------------------------------
   getWarFilePath(warId) {
     return path.join(this.dirs.wars, `war_${Number(warId)}.json`);
   }
@@ -282,14 +253,10 @@ class LocalStorageManager {
         if (ent.name.endsWith('.tmp')) continue;
         const full = path.join(dir, ent.name);
         const rel = prefix ? `${prefix}/${ent.name}` : ent.name;
-        if (ent.isDirectory()) {
-          await scan(full, rel);
-        } else if (ent.isFile()) {
-          result.push(rel);
-        }
+        if (ent.isDirectory()) await scan(full, rel);
+        else if (ent.isFile()) result.push(rel);
       }
     };
-
     await scan(this.dirs.assets, '');
     return result;
   }
@@ -307,9 +274,8 @@ class LocalStorageManager {
         }
         for (const ent of entries) {
           const full = path.join(cur, ent.name);
-          if (ent.isDirectory()) {
-            await walk(full);
-          } else if (ent.isFile() && !ent.name.endsWith('.tmp')) {
+          if (ent.isDirectory()) await walk(full);
+          else if (ent.isFile() && !ent.name.endsWith('.tmp')) {
             try {
               const st = await fsp.stat(full);
               total += st.size;
@@ -342,17 +308,13 @@ class LocalStorageManager {
     const key = String(Number(warId));
     const manifest = await this.getManifest();
     const target = manifest.chapters[key];
-    if (!target) {
-      return { deletedFiles: 0, freedBytes: 0 };
-    }
+    if (!target) return { deletedFiles: 0, freedBytes: 0 };
 
     delete manifest.chapters[key];
 
     const keepPaths = new Set();
     for (const ch of Object.values(manifest.chapters)) {
-      for (const rel of (ch.files || [])) {
-        keepPaths.add(rel);
-      }
+      for (const rel of (ch.files || [])) keepPaths.add(rel);
     }
 
     let deletedFiles = 0;
@@ -375,9 +337,7 @@ class LocalStorageManager {
         if (ent.isDirectory()) {
           const subPath = path.join(this.dirs.chara, ent.name);
           const inside = await fsp.readdir(subPath);
-          if (inside.length === 0) {
-            await fsp.rmdir(subPath);
-          }
+          if (inside.length === 0) await fsp.rmdir(subPath);
         }
       }
     } catch (_) {}

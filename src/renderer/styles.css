@@ -530,3 +530,50 @@ pre.ast-dump { font-size: 12px; color: #c7d4ee; white-space: pre-wrap; word-brea
   flex-direction: column;
   gap: 6px;
 }
+/* GitHub 更新按钮角标与弹窗 */
+.btn-update-wrap { position: relative; }
+.update-dot {
+  display: none;
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green);
+}
+.update-dot.show { display: block; }
+.upd-box {
+  background: #111520;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.upd-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.upd-safe-tip {
+  font-size: 12px;
+  color: #96f0b6;
+  background: #12261a;
+  border: 1px solid #2b6340;
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+.upd-result {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #d6e4ff;
+  background: #0d111a;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 12px;
+}

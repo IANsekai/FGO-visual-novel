@@ -3,7 +3,7 @@ set -e
 cd "$(dirname "$0")"
 
 if ! command -v node >/dev/null 2>&1; then
-  echo "未检测到 Node.js，请先安装 Node.js 18+ (https://nodejs.org/zh-cn/) 后再双击运行。"
+  echo "未检测到 Node.js，请先安装 Node.js 18+ (https://nodejs.org/zh-cn/) 后再运行。"
   exit 1
 fi
 
