@@ -3559,6 +3559,303 @@ function openDownloadManager() {
   refreshStorageInfo().catch(() => {});
 }
 
+// ==========================================
+// 缺失资源定位：按下载器的依赖规则重建章节资源，并对照本地索引找出真正缺失的文件
+// ==========================================
+function parseScriptAssetUsages(rawText) {
+  const text = String(rawText || '');
+  const deps = { backs: new Set(), charas: new Set(), bgms: new Set(), images: new Set(), movies: new Set() };
+  const usages = { backs: new Map(), charas: new Map(), bgms: new Map(), images: new Map(), movies: new Map() };
+  const lines = text.split(/\r?\n/);
+  const pushUsage = (kind, key, matchIndex) => {
+    const lineNumber = text.slice(0, matchIndex).split('\n').length;
+    const lineStart = text.lastIndexOf('\n', matchIndex - 1) + 1;
+    let lineEnd = text.indexOf('\n', matchIndex);
+    if (lineEnd < 0) lineEnd = text.length;
+    const command = text.slice(lineStart, lineEnd).trim();
+    if (!usages[kind].has(key)) usages[kind].set(key, []);
+    usages[kind].get(key).push({ line: lineNumber, command });
+  };
+
+  // 与 src/main/downloader.js 的 extractScriptAssets 保持完全一致的提取规则，
+  // 这样定位结果才能和下载器的“缺失”计数对应。
+  const regex = /\[([^\]]+)\]/g;
+  let match;
+  while ((match = regex.exec(text)) !== null) {
+    const content = match[1].trim();
+    if (!content) continue;
+    const parts = content.split(/\s+/);
+    const cmd = parts[0];
+    const args = parts.slice(1);
+    let kind = null;
+    let key = null;
+    if (cmd === 'scene' && args[0]) {
+      const sceneId = args[0].trim();
+      if (sceneId !== '10000' && sceneId !== '10001' && /^[A-Za-z0-9_-]+$/.test(sceneId)) {
+        kind = 'backs';
+        key = sceneId;
+      }
+    } else if (cmd === 'charaSet' && args.length >= 2) {
+      if (/^\d+$/.test(args[1])) {
+        kind = 'charas';
+        key = args[1];
+      }
+    } else if (cmd === 'charaChange' && args.length >= 2) {
+      if (/^\d+$/.test(args[1])) {
+        kind = 'charas';
+        key = args[1];
+      }
+    } else if (cmd === 'bgm' && args[0]) {
+      const track = args[0].trim();
+      if (track && track.toLowerCase() !== 'stop') {
+        kind = 'bgms';
+        key = track;
+      }
+    } else if (cmd === 'sceneSet' && args.length >= 2) {
+      const sceneId = args[1].trim();
+      if (sceneId && sceneId !== '10000' && sceneId !== '10001' && /^[A-Za-z0-9_.-]+$/.test(sceneId)) {
+        kind = 'backs';
+        key = sceneId;
+      }
+    } else if (cmd === 'imageSet' && args.length >= 2) {
+      const imageName = args[1].trim();
+      if (imageName && /^[A-Za-z0-9_.-]+$/.test(imageName)) {
+        kind = 'images';
+        key = imageName;
+      }
+    } else if ((cmd === 'movie' || cmd === 'criMovie') && args[0]) {
+      const movieName = args[0].trim();
+      if (movieName && /^[A-Za-z0-9_.-]+$/.test(movieName)) {
+        kind = 'movies';
+        key = movieName;
+      }
+    }
+    if (!kind) continue;
+    deps[kind].add(key);
+    pushUsage(kind, key, match.index);
+  }
+  return { deps, usages, lines };
+}
+
+function reportSpeakerFor(lines, index) {
+  for (let i = index; i >= 0; i -= 1) {
+    const text = String(lines[i] || '').trim();
+    if (text.startsWith('＠')) return text.replace(/^＠/, '').trim() || '（未命名）';
+    if (/^\[.*\]$/.test(text)) break;
+  }
+  return '';
+}
+
+function detectReportDialogue(lines, lineNumber) {
+  const idx = Number(lineNumber) - 1;
+  if (!Number.isFinite(idx) || idx < 0 || idx >= lines.length) return { before: [], after: [] };
+  const isDialogue = (text) => Boolean(text)
+    && !text.startsWith('＠')
+    && !text.startsWith('＄')
+    && !/^\[.*\]$/.test(text);
+  const collect = (step, limit) => {
+    const out = [];
+    for (let i = idx + step; i >= 0 && i < lines.length && out.length < limit; i += step) {
+      const raw = String(lines[i] || '').trim();
+      if (!isDialogue(raw)) continue;
+      out.push({ line: i + 1, speaker: reportSpeakerFor(lines, i), text: raw });
+    }
+    return out;
+  };
+  return { before: collect(-1, 2).reverse(), after: collect(1, 2) };
+}
+
+function cleanReportDialogue(text) {
+  return String(text || '')
+    .replace(/\[#([^\]:]+):([^\]]+)\]/g, '$2')
+    .replace(/\[line \d+\]/g, '')
+    .replace(/\[r\]/g, '')
+    .replace(/\[[^\]]+\]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+async function buildChapterMissingReport(warId) {
+  const numWarId = Number(warId);
+  let war = await desktop.getLocalWar(numWarId);
+  if (!war) {
+    try {
+      const res = await fetch(`${API_BASE}/war/${numWarId}`);
+      if (res.ok) war = await res.json();
+    } catch (_) {}
+  }
+  if (!war) throw new Error(`没有找到 war/${numWarId} 的章节数据。`);
+
+  // 只统计下载器会下载的 main 关卡，和下载器使用同一份脚本集合。
+  const scriptQuests = new Map();
+  for (const spot of (war.spots || [])) {
+    for (const quest of (spot.quests || [])) {
+      if (quest.type !== 'main' || !quest.phaseScripts || quest.phaseScripts.length === 0) continue;
+      for (const phase of quest.phaseScripts) {
+        for (const sc of (phase.scripts || [])) {
+          if (!sc.scriptId || !sc.script) continue;
+          const key = String(sc.scriptId);
+          if (!scriptQuests.has(key)) scriptQuests.set(key, []);
+          const quests = scriptQuests.get(key);
+          if (!quests.some((item) => Number(item.questId) === Number(quest.id))) {
+            quests.push({ questId: quest.id, questName: quest.name || '', spotName: spot.name || '' });
+          }
+        }
+      }
+    }
+  }
+
+  const entries = [...scriptQuests.entries()];
+  const texts = await Promise.all(entries.map(([scriptId]) => desktop.getLocalScript(scriptId)));
+  const missing = [];
+  const allDeps = { backs: new Set(), charas: new Set(), bgms: new Set(), images: new Set(), movies: new Set() };
+  const allUsages = { backs: new Map(), charas: new Map(), bgms: new Map(), images: new Map(), movies: new Map() };
+  const scriptLines = new Map();
+
+  for (let i = 0; i < entries.length; i += 1) {
+    const [scriptId, quests] = entries[i];
+    const raw = texts[i];
+    if (!raw || !String(raw).trim()) {
+      const safeId = String(scriptId).replace(/[^A-Za-z0-9_-]/g, '');
+      missing.push({
+        kind: 'script',
+        label: `剧本 ${safeId}`,
+        relPath: `scripts/${safeId}.txt`,
+        usages: [{ scriptId, quests, line: 0, command: '' }]
+      });
+      continue;
+    }
+    const parsed = parseScriptAssetUsages(raw);
+    scriptLines.set(scriptId, parsed.lines);
+    for (const kind of Object.keys(allDeps)) {
+      parsed.deps[kind].forEach((key) => allDeps[kind].add(key));
+      for (const [key, useList] of parsed.usages[kind]) {
+        if (!allUsages[kind].has(key)) allUsages[kind].set(key, []);
+        for (const use of useList) {
+          allUsages[kind].get(key).push({ ...use, scriptId, quests });
+        }
+      }
+    }
+  }
+
+  const isPresent = (relPath) => localIndex.assetSet.has(relPath.replace(/^assets\//, ''));
+  const addJob = (job) => {
+    if (!isPresent(job.relPath)) missing.push(job);
+  };
+
+  for (const sceneId of allDeps.backs) {
+    const usages = allUsages.backs.get(sceneId) || [];
+    addJob({ kind: 'back', label: `背景 back${sceneId}.png`, relPath: `assets/Back/back${sceneId}.png`, usages });
+    // 下载器会额外抓取一份宽屏变体，缺失定位也按同样规则列出。
+    addJob({ kind: 'back_wide', label: `全屏背景 back${sceneId}_1344_626.png`, relPath: `assets/Back/back${sceneId}_1344_626.png`, usages });
+  }
+  for (const assetId of allDeps.charas) {
+    addJob({
+      kind: 'chara',
+      label: `立绘 ${assetId}`,
+      relPath: `assets/CharaFigure/${assetId}/${assetId}_merged.png`,
+      usages: allUsages.charas.get(assetId) || []
+    });
+  }
+  for (const imageName of allDeps.images) {
+    addJob({
+      kind: 'image',
+      label: `特殊图层 ${imageName}`,
+      relPath: `assets/Image/${imageName}/${imageName}.png`,
+      usages: allUsages.images.get(imageName) || []
+    });
+  }
+  for (const movieName of allDeps.movies) {
+    addJob({
+      kind: 'movie',
+      label: `剧情动画 ${movieName}`,
+      relPath: `assets/Movie/${movieName}.mp4`,
+      usages: allUsages.movies.get(movieName) || []
+    });
+  }
+  for (const rawTrack of allDeps.bgms) {
+    const upperKey = String(rawTrack).toUpperCase();
+    addJob({
+      kind: 'bgm',
+      label: `BGM ${rawTrack}`,
+      relPath: `assets/Bgm/${upperKey}.mp3`,
+      usages: allUsages.bgms.get(rawTrack) || []
+    });
+  }
+
+  return {
+    warId: numWarId,
+    warName: String(war.longName || war.name || `war ${numWarId}`).replace(/\n/g, ' '),
+    scriptCount: entries.length,
+    missing,
+    scriptLines
+  };
+}
+
+function renderMissingReportHtml(report, failedCount) {
+  const causeText = report.missing.length === 0
+    ? `manifest 记录 failed ${failedCount}。`
+    : (failedCount > 0
+      ? `manifest 记录 failed ${failedCount}；按当前下载规则发现 ${report.missing.length} 项本地缺失。`
+      : 'manifest 记录 failed 0；以下资源是当前下载规则需要、但旧版本未下载或未登记的历史遗漏（常见于早期章节的背景宽屏变体和特殊图层）。');
+  const intro = `
+    <div style="font-size:12px;color:var(--text-muted);line-height:1.8;margin-bottom:12px;">
+      章节：<strong>${escapeHtml(report.warName)}</strong>（war ${report.warId}）· 已扫描 ${report.scriptCount} 个剧本<br>
+      ${escapeHtml(causeText)}<br>
+      台词引用已省略 <code>[r]</code>、<code>[line n]</code>、<code>[#注音:正文]</code> 等演出标记；再次下载仍失败时，通常是 Atlas 源站没有对应资源。
+    </div>`;
+  if (report.missing.length === 0) {
+    return `${intro}<div style="padding:16px;border:1px solid var(--border);border-radius:8px;line-height:1.8;">
+      没有发现实际缺失的本地文件。manifest 中的失败计数可能是旧的，点击「校验/补全」可以刷新计数。
+    </div>`;
+  }
+  const items = report.missing.map((item) => {
+    const usages = (item.usages || []).map((usage) => {
+      const questText = (usage.quests || []).map((q) => {
+        const spot = q.spotName ? `（${q.spotName}）` : '';
+        return `${q.questId}「${q.questName}」${spot}`;
+      }).join('；') || '未找到对应关卡';
+      let contextHtml = '';
+      if (usage.line > 0) {
+        const lines = report.scriptLines.get(usage.scriptId) || [];
+        const context = detectReportDialogue(lines, usage.line);
+        const formatDialogue = (d) => `<div style="margin-top:2px;"><strong>${d.speaker ? `${escapeHtml(d.speaker)}：` : '旁白：'}</strong>${escapeHtml(cleanReportDialogue(d.text))}</div>`;
+        const before = context.before.map((d) => `<div style="margin-top:4px;"><span style="color:var(--text-muted);">前文（第 ${d.line} 行）</span>${formatDialogue(d)}</div>`).join('');
+        const after = context.after.map((d) => `<div style="margin-top:4px;"><span style="color:var(--text-muted);">后文（第 ${d.line} 行）</span>${formatDialogue(d)}</div>`).join('');
+        contextHtml = `${before}${after}`;
+      }
+      return `<div style="margin-top:8px;padding:9px 11px;border-left:2px solid var(--accent);background:rgba(255,255,255,.025);line-height:1.7;">
+        <div><strong>关卡：</strong>${escapeHtml(questText)}</div>
+        <div><strong>剧本：</strong>${escapeHtml(usage.scriptId)}.txt · ${usage.line > 0 ? `第 ${usage.line} 行` : '文件缺失'}</div>
+        ${usage.command ? `<div><strong>准确指令：</strong><code style="white-space:pre-wrap;word-break:break-all;">${escapeHtml(usage.command)}</code></div>` : ''}
+        ${contextHtml}
+      </div>`;
+    }).join('');
+    return `<div style="padding:12px;border:1px solid var(--border);border-radius:8px;margin-bottom:10px;">
+      <div style="font-size:14px;font-weight:600;">${escapeHtml(item.label)}</div>
+      <div style="margin-top:3px;font-size:12px;color:var(--text-muted);word-break:break-all;"><code>${escapeHtml(item.relPath)}</code></div>
+      ${usages}
+    </div>`;
+  }).join('');
+  return `${intro}${items}`;
+}
+
+async function showMissingReport(warId) {
+  if (!desktop) return;
+  const numWarId = Number(warId);
+  setStatus(`正在定位 war/${numWarId} 的缺失资源…`);
+  try {
+    const report = await buildChapterMissingReport(numWarId);
+    const entry = localIndex.manifest.chapters && localIndex.manifest.chapters[String(numWarId)];
+    const failedCount = entry && entry.counts ? Number(entry.counts.failed) || 0 : 0;
+    openModal('🔍 缺失资源定位', renderMissingReportHtml(report, failedCount));
+    setStatus(`缺失定位完成：war/${numWarId} 发现 ${report.missing.length} 项本地缺失`);
+  } catch (err) {
+    openModal('🔍 缺失资源定位', `<div style="padding:14px;color:var(--danger);line-height:1.8;">定位失败：${escapeHtml(err.message)}</div>`);
+    setStatus(`缺失定位失败：${err.message}`);
+  }
+}
+
 function getFilteredChaptersForDm() {
   const cat = localIndex.dmCategory;
   const kw = localIndex.dmSearch.trim().toLowerCase();
@@ -3751,6 +4048,14 @@ function renderDownloadManager() {
       dlBtn.disabled = Boolean(localIndex.batchState.active);
       dlBtn.addEventListener('click', () => triggerChapterDownload(ch.id));
       actions.appendChild(dlBtn);
+
+      if (entry) {
+        const failedCount = Number(entry.counts && entry.counts.failed) || 0;
+        const missBtn = document.createElement('button');
+        missBtn.textContent = failedCount > 0 ? `缺失定位 (${failedCount})` : '缺失定位';
+        missBtn.addEventListener('click', () => showMissingReport(ch.id));
+        actions.appendChild(missBtn);
+      }
 
       if (entry) {
         const delBtn = document.createElement('button');
