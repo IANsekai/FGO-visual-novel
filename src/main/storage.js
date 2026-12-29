@@ -356,7 +356,10 @@ class LocalStorageManager {
       lastQuestId: null,
       lastStepPtr: 0,
       lastQuestName: '',
+      lastQuestSectionLabel: null,
       totalQuests: 0,
+      totalSections: 0,
+      completedSections: 0,
       completedQuestIds: [],
       updatedAt: null
     };
@@ -375,7 +378,10 @@ class LocalStorageManager {
       lastQuestId: patch.lastQuestId !== undefined ? patch.lastQuestId : prev.lastQuestId,
       lastStepPtr: patch.lastStepPtr !== undefined ? patch.lastStepPtr : prev.lastStepPtr,
       lastQuestName: patch.lastQuestName !== undefined ? patch.lastQuestName : prev.lastQuestName,
+      lastQuestSectionLabel: patch.lastQuestSectionLabel !== undefined ? patch.lastQuestSectionLabel : prev.lastQuestSectionLabel,
       totalQuests: patch.totalQuests !== undefined ? patch.totalQuests : prev.totalQuests,
+      totalSections: patch.totalSections !== undefined ? patch.totalSections : prev.totalSections,
+      completedSections: patch.completedSections !== undefined ? patch.completedSections : prev.completedSections,
       completedQuestIds: [...mergedCompleted],
       updatedAt: new Date().toISOString()
     };

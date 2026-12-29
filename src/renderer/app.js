@@ -1300,6 +1300,9 @@ function buildCurrentSaveRecord(note = '') {
     } else if (node.type === 'movie') {
       speaker = '动画演出';
       snippet = node.name || '';
+    } else if (node.type === 'section_start') {
+      speaker = '章节开始';
+      snippet = node.title || node.kicker || '';
     } else {
       speaker = node.kicker || '转场';
       snippet = node.title || '';
@@ -1312,6 +1315,7 @@ function buildCurrentSaveRecord(note = '') {
     questIdx: app.currentQuestIdx,
     questId: quest ? quest.id : null,
     questName: quest ? quest.name : '',
+    questSectionLabel: quest ? (quest.catalogLabel || '') : '',
     totalQuests: app.quests.length,
     stepPtr: app.stepPtr,
     totalSteps: app.stopIndices.length,
@@ -1359,9 +1363,121 @@ function getResumeStartInfo(warId, progress = null) {
   };
 }
 
+const FGO_SECTION_SENTINEL_ID = 85;
+
+function cleanQuestTitle(rawName) {
+  const raw = String(rawName || '');
+  let title = raw
+    .replace(/\[dl:[^\]]*\]/gi, '')
+    .replace(/\[\/dl\]/gi, '')
+    .replace(/\[[^\]]*\]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  title = title.replace(/[Ａ-Ｚａ-ｚ０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0));
+  // 第5节原始标题使用 [dl] 给 0 加斜线，游戏内实际标题是空集符号 Ø.。
+  if (/\[dl:/i.test(raw) && title === '0.') title = 'Ø.';
+  return title;
+}
+
+function buildWarQuestCatalog(war) {
+  const quests = [];
+  const seenIds = new Set();
+  for (const spot of (war.spots || [])) {
+    for (const q of (spot.quests || [])) {
+      if (!q || q.type !== 'main' || !q.phaseScripts || q.phaseScripts.length === 0) continue;
+      if (seenIds.has(q.id)) continue;
+      seenIds.add(q.id);
+      const flags = Array.isArray(q.flags) ? q.flags : [];
+      const scriptKey = q.phaseScripts
+        .flatMap((p) => (p.scripts || []).map((s) => String(s.scriptId || s.script || '')))
+        .join('|');
+      quests.push({
+        id: q.id,
+        name: cleanQuestTitle(q.name),
+        rawName: q.name || '',
+        spotName: spot.name || war.name || war.longName || '主线',
+        phaseScripts: q.phaseScripts,
+        priority: Number(q.priority) || 0,
+        chapterSubId: Number(q.chapterSubId) || 0,
+        flags,
+        scriptKey
+      });
+    }
+  }
+
+  // branch 任务有时与正式小节使用同一组剧本（终章 4000720 与 4000707 完全重复）。
+  // 只在同剧本存在非 branch 正式项时移除，避免误删真正的分支路线。
+  const canonicalScriptKeys = new Set(
+    quests.filter((q) => !q.flags.includes('branch')).map((q) => q.scriptKey)
+  );
+  const catalog = quests.filter((q) => !(
+    q.flags.includes('branch') && canonicalScriptKeys.has(q.scriptKey)
+  ));
+
+  catalog.sort((a, b) => (b.priority - a.priority) || (a.id - b.id));
+
+  const primary = catalog.filter((q) => (
+    !q.flags.includes('disableChapterSub')
+    && q.chapterSubId > 0
+    && q.chapterSubId < FGO_SECTION_SENTINEL_ID
+  ));
+  const uniqueSubIds = [...new Set(primary.map((q) => q.chapterSubId))].sort((a, b) => a - b);
+  const hasOfficialSections = primary.length > 0
+    && primary.length === uniqueSubIds.length
+    && uniqueSubIds.every((value, idx) => value === idx + 1);
+
+  if (hasOfficialSections) {
+    const primaryIds = new Set(primary.map((q) => q.id));
+    for (const q of catalog) {
+      q.isPrimarySection = primaryIds.has(q.id);
+      q.isPrelude = !q.isPrimarySection
+        && q.flags.includes('disableChapterSub')
+        && q.chapterSubId >= FGO_SECTION_SENTINEL_ID;
+      q.isAuxiliary = !q.isPrimarySection && !q.isPrelude;
+      q.catalogLabel = q.isPrimarySection
+        ? `第${q.chapterSubId}节`
+        : (q.isPrelude ? '前情提要' : '附属');
+      if (!q.name) q.name = q.catalogLabel;
+    }
+  } else {
+    for (const q of catalog) {
+      q.isPrimarySection = false;
+      q.isPrelude = false;
+      q.isAuxiliary = false;
+      q.catalogLabel = '';
+      if (!q.name) q.name = q.chapterSubId ? `第${q.chapterSubId}节` : '未命名小节';
+    }
+  }
+
+  return catalog;
+}
+
+function getQuestCatalogLabel(quest, fallbackIdx = 0) {
+  if (quest && quest.catalogLabel) {
+    if (quest.name && quest.name !== quest.catalogLabel) {
+      return `${quest.catalogLabel} · ${quest.name}`;
+    }
+    return quest.catalogLabel;
+  }
+  const indexPart = `第 ${fallbackIdx + 1}/${app.quests.length} 节`;
+  return quest && quest.name ? `${indexPart} · ${quest.name}` : indexPart;
+}
+
+function getCatalogCompletion(quests) {
+  const primary = quests.filter((q) => q.isPrimarySection);
+  const target = primary.length > 0 ? primary : quests;
+  const doneCount = target.filter((q) => app.completedQuestIds.has(q.id)).length;
+  return {
+    doneCount,
+    totalCount: target.length,
+    pct: target.length > 0 ? Math.round((doneCount / target.length) * 100) : 0
+  };
+}
+
 async function commitAutoSaveAndProgress() {
   if (!desktop || app.currentQuestIdx < 0 || app.stepPtr < 0) return false;
   const record = buildCurrentSaveRecord();
+  const catalogProgress = getCatalogCompletion(app.quests);
   persistSettings({ warId: app.warId, questIdx: app.currentQuestIdx, questId: record.questId, stepPtr: app.stepPtr });
   try {
     localIndex.saves = await desktop.saveSlot('auto', record);
@@ -1371,7 +1487,10 @@ async function commitAutoSaveAndProgress() {
       lastQuestId: record.questId,
       lastStepPtr: app.stepPtr,
       lastQuestName: record.questName,
+      lastQuestSectionLabel: record.questSectionLabel,
       totalQuests: app.quests.length,
+      totalSections: catalogProgress.totalCount,
+      completedSections: catalogProgress.doneCount,
       addCompletedQuestIds: [...app.completedQuestIds]
     };
     localIndex.readingProgress = await desktop.updateChapterProgress(app.warId, patch);
@@ -1506,26 +1625,14 @@ async function loadWar(warId, options = {}) {
     setSourceBadge(loadedFromLocal);
     app.warName = (war.longName || war.name || `War ${app.warId}`).replace(/\n/g, ' ');
 
-    const mainQuests = [];
-    for (const spot of (war.spots || [])) {
-      for (const q of (spot.quests || [])) {
-        if (q.type === 'main' && q.phaseScripts && q.phaseScripts.length > 0) {
-          mainQuests.push({
-            id: q.id,
-            name: q.name,
-            spotName: spot.name,
-            phaseScripts: q.phaseScripts
-          });
-        }
-      }
-    }
-    // 保留 API spots 的正式剧情顺序。终章等章节的 quest id 并不按剧情顺序递增，
-    // 按 id 排序会把决断战、尾声和开头章节打乱。
+    // Atlas 的 spots 只是地图节点顺序；正式阅读顺序由 quest.priority 决定，
+    // 优先级从高到低才是游戏中的剧情推进顺序。标题还需清理 [dl] 等脚本标记。
+    const mainQuests = buildWarQuestCatalog(war);
     app.quests = mainQuests;
     app.currentQuestIdx = -1;
 
     renderQuestList(app.warName, mainQuests);
-    setStatus(`已加载「${war.name}」，共 ${mainQuests.length} 节`);
+    setStatus(`已加载「${war.name}」，共 ${getCatalogCompletion(mainQuests).totalCount} 节`);
 
     app.isTransitioning = false;
     if (mainQuests.length > 0) {
@@ -1563,25 +1670,35 @@ async function loadWar(warId, options = {}) {
 
 function renderQuestList(warTitle, quests) {
   const container = $('quest-list');
-  const doneCount = quests.filter((q) => app.completedQuestIds.has(q.id)).length;
-  const pct = quests.length > 0 ? Math.round((doneCount / quests.length) * 100) : 0;
+  const { doneCount, totalCount, pct } = getCatalogCompletion(quests);
 
   container.innerHTML = `
     <div class="sidebar-head">
       <div class="sidebar-title">${escapeHtml(warTitle)}</div>
-      <div class="sidebar-progress" id="sidebar-progress-text">已读 ${doneCount} / ${quests.length} 节 (${pct}%)</div>
+      <div class="sidebar-progress" id="sidebar-progress-text">已读 ${doneCount} / ${totalCount} 节 (${pct}%)</div>
     </div>
   `;
 
   quests.forEach((q, idx) => {
     const scriptCount = q.phaseScripts.reduce((sum, p) => sum + (p.scripts?.length || 0), 0);
     const el = document.createElement('div');
-    el.className = `quest-item ${app.completedQuestIds.has(q.id) ? 'completed' : ''}`;
+    el.className = [
+      'quest-item',
+      app.completedQuestIds.has(q.id) ? 'completed' : '',
+      q.isPrimarySection ? 'is-section-entry' : '',
+      q.isAuxiliary ? 'is-aux-entry' : '',
+      q.isPrelude ? 'is-prelude-entry' : ''
+    ].filter(Boolean).join(' ');
     el.dataset.idx = String(idx);
     el.dataset.questId = String(q.id);
+    const titleHtml = q.catalogLabel
+      ? `<span class="quest-section-tag">${escapeHtml(q.catalogLabel)}</span>${q.name && q.name !== q.catalogLabel ? ` <span class="quest-name-text">${escapeHtml(q.name)}</span>` : ''}`
+      : `${idx + 1}. ${escapeHtml(q.name)}`;
     el.innerHTML = `
-      <div class="quest-title">${idx + 1}. ${escapeHtml(q.name)}</div>
-      <div class="quest-meta">${escapeHtml(q.spotName)} · ${q.phaseScripts.length} 阶段 / ${scriptCount} 脚本</div>
+      <div class="quest-title">${titleHtml}</div>
+      <div class="quest-meta">${q.catalogLabel
+        ? `${q.phaseScripts.length} 阶段 / ${scriptCount} 脚本`
+        : `${escapeHtml(q.spotName)} · ${q.phaseScripts.length} 阶段 / ${scriptCount} 脚本`}</div>
     `;
     el.addEventListener('click', () => {
       bgmManager.unlockOnGesture();
@@ -1603,9 +1720,8 @@ function updateSidebarState(activeIdx) {
   });
   const progEl = $('sidebar-progress-text');
   if (progEl && app.quests.length > 0) {
-    const doneCount = app.quests.filter((q) => app.completedQuestIds.has(q.id)).length;
-    const pct = Math.round((doneCount / app.quests.length) * 100);
-    progEl.textContent = `已读 ${doneCount} / ${app.quests.length} 节 (${pct}%)`;
+    const { doneCount, totalCount, pct } = getCatalogCompletion(app.quests);
+    progEl.textContent = `已读 ${doneCount} / ${totalCount} 节 (${pct}%)`;
   }
 }
 
@@ -1636,7 +1752,7 @@ function fetchQuestAst(questIdx) {
 
     mergedAst.push({
       type: 'section_start',
-      kicker: `第 ${questIdx + 1} / ${app.quests.length} 节`,
+      kicker: getQuestCatalogLabel(quest, questIdx),
       title: quest.name,
       desc: `${quest.spotName} · 点击或按空格开始本节剧情`
     });
@@ -1756,7 +1872,7 @@ async function loadQuest(questIdx, options = {}) {
   app.currentQuestIdx = questIdx;
   app.playedMovieKeys = new Set();
   updateSidebarState(questIdx);
-  $('section-badge').textContent = `第 ${questIdx + 1}/${app.quests.length} 节 · ${quest.name}`;
+    $('section-badge').textContent = getQuestCatalogLabel(quest, questIdx);
   setStatus(`正在加载：${quest.name}...`);
 
   try {
@@ -1790,7 +1906,7 @@ async function loadQuest(questIdx, options = {}) {
       bgmManager.syncState(null);
       $('speaker-name').textContent = '提示';
       $('dialogue-text').textContent = '该关卡没有可显示的文本剧情。';
-      $('progress-info').textContent = `第 ${questIdx + 1}/${app.quests.length} 节 · 0 / 0`;
+      $('progress-info').textContent = `${getQuestCatalogLabel(quest, questIdx)} · 0 / 0`;
       return;
     }
 
@@ -2260,7 +2376,7 @@ function goToStep(ptr) {
   }
 
   $('progress-info').textContent =
-    `第 ${app.currentQuestIdx + 1}/${app.quests.length} 节 · ${ptr + 1} / ${app.stopIndices.length} 句`;
+    `${getQuestCatalogLabel(app.quests[app.currentQuestIdx], app.currentQuestIdx)} · ${ptr + 1} / ${app.stopIndices.length} 句`;
 }
 
 function resolveBackgroundCss(sceneId) {
@@ -2710,8 +2826,14 @@ function createSaveCardElement({ slotKey, badgeText, record, isSpecial = false, 
   const titleText = record
     ? (record.note ? `${record.note} · ${record.warName}` : record.warName)
     : '空存档槽位';
+  const sectionLabel = record ? (record.questSectionLabel || '') : '';
+  const questRef = record
+    ? (sectionLabel
+      ? `${sectionLabel}${record.questName && record.questName !== sectionLabel ? ` · ${record.questName}` : ''}`
+      : (record.questName || `第 ${(record.questIdx || 0) + 1}/${record.totalQuests || '?'} 节`))
+    : '';
   const subText = record
-    ? `第 ${(record.questIdx || 0) + 1}/${record.totalQuests || '?'} 节：${record.questName || ''} · 进度 ${(record.stepPtr || 0) + 1}/${record.totalSteps || '?'} 句`
+    ? `${questRef} · 进度 ${(record.stepPtr || 0) + 1}/${record.totalSteps || '?'} 句`
     : (app.saveModalFromTitle ? '标题画面不能新增存档，进入游戏后可保存到此' : '点击下方「保存到此」记录当前阅读位置');
   const snippetText = record
     ? `${record.speaker ? `${record.speaker}：` : ''}${record.snippet || ''}`
@@ -2917,9 +3039,15 @@ function renderChapterProgressView() {
 
   container.innerHTML = '';
   entries.forEach((p) => {
-    const total = p.totalQuests || 0;
-    const done = Array.isArray(p.completedQuestIds) ? p.completedQuestIds.length : 0;
+    const total = p.totalSections || p.totalQuests || 0;
+    const done = p.completedSections !== undefined && p.completedSections !== null
+      ? p.completedSections
+      : (Array.isArray(p.completedQuestIds) ? p.completedQuestIds.length : 0);
     const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+    const lastLabel = p.lastQuestSectionLabel || '';
+    const lastQuest = lastLabel
+      ? `${lastLabel}${p.lastQuestName && p.lastQuestName !== lastLabel ? ` · ${p.lastQuestName}` : ''}`
+      : (p.lastQuestName || `第 ${(p.lastQuestIdx || 0) + 1} 节`);
 
     const card = document.createElement('div');
     card.className = 'progress-card';
@@ -2928,7 +3056,7 @@ function renderChapterProgressView() {
         <div>
           <strong style="font-size:14px;">${escapeHtml(p.warName || `War ${p.warId}`)} (${p.warId})</strong>
           <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
-            上次停在：第 ${(p.lastQuestIdx || 0) + 1} 节 ${escapeHtml(p.lastQuestName || '')} · 已读完 ${done}/${total || '?'} 节 (${pct}%) · 更新于 ${escapeHtml(formatDateTime(p.updatedAt))}
+            上次停在：${escapeHtml(lastQuest)} · 已读完 ${done}/${total || '?'} 节 (${pct}%) · 更新于 ${escapeHtml(formatDateTime(p.updatedAt))}
           </div>
         </div>
         <button class="primary">继续本章</button>
@@ -3052,8 +3180,10 @@ function renderDownloadManager() {
     card.className = `dm-card ${entry ? 'downloaded' : ''}`;
 
     const chProg = localIndex.readingProgress[String(ch.id)];
-    const readTag = chProg && chProg.totalQuests
-      ? ` · 已读 ${chProg.completedQuestIds ? chProg.completedQuestIds.length : 0}/${chProg.totalQuests} 节`
+    const readTag = chProg && (chProg.totalSections || chProg.totalQuests)
+      ? ` · 已读 ${chProg.completedSections !== undefined && chProg.completedSections !== null
+        ? chProg.completedSections
+        : (chProg.completedQuestIds ? chProg.completedQuestIds.length : 0)}/${chProg.totalSections || chProg.totalQuests} 节`
       : '';
 
     const metaText = entry
@@ -3352,9 +3482,12 @@ function refreshTitleScreen() {
   if (titleNotice) {
     hint.textContent = titleNotice;
   } else if (autoSave) {
-    const questPart = autoSave.questName
-      ? `${autoSave.questName} · 第 ${(autoSave.questIdx || 0) + 1} 节`
-      : `第 ${(autoSave.questIdx || 0) + 1} 节`;
+    const autoLabel = autoSave.questSectionLabel || '';
+    const questPart = autoLabel
+      ? `${autoLabel}${autoSave.questName && autoSave.questName !== autoLabel ? ` · ${autoSave.questName}` : ''}`
+      : (autoSave.questName
+        ? `${autoSave.questName} · 第 ${(autoSave.questIdx || 0) + 1} 节`
+        : `第 ${(autoSave.questIdx || 0) + 1} 节`);
     hint.textContent = `自动存档：${questPart}`;
   } else if (anySave) {
     hint.textContent = '没有自动存档，可进入「存档管理」读取其他存档。';
@@ -3451,10 +3584,19 @@ function renderChapterPickerGroup(title, chapters) {
     const warId = Number(chapter.id);
     const progress = localIndex.readingProgress[String(warId)];
     const downloaded = isChapterDownloaded(warId);
-    const completed = progress && Array.isArray(progress.completedQuestIds) ? progress.completedQuestIds.length : 0;
-    const total = progress && progress.totalQuests ? progress.totalQuests : 0;
+    const completed = progress
+      ? (progress.completedSections !== undefined && progress.completedSections !== null
+        ? progress.completedSections
+        : (Array.isArray(progress.completedQuestIds) ? progress.completedQuestIds.length : 0))
+      : 0;
+    const total = progress && (progress.totalSections || progress.totalQuests) ? (progress.totalSections || progress.totalQuests) : 0;
+    const lastLabel = progress && progress.lastQuestSectionLabel ? progress.lastQuestSectionLabel : '';
     const progressText = progress
-      ? `上次读到：第 ${(progress.lastQuestIdx || 0) + 1} 节${progress.lastQuestName ? `「${escapeHtml(progress.lastQuestName)}」` : ''}`
+      ? `上次读到：${lastLabel
+        ? `${escapeHtml(lastLabel)}${progress.lastQuestName && progress.lastQuestName !== lastLabel ? `「${escapeHtml(progress.lastQuestName)}」` : ''}`
+        : (progress.lastQuestName
+          ? `「${escapeHtml(progress.lastQuestName)}」`
+          : `第 ${(progress.lastQuestIdx || 0) + 1} 节`)}`
       : '尚无阅读进度';
     const badge = downloaded
       ? '<span class="chapter-picker-badge offline">已离线</span>'
@@ -3878,11 +4020,11 @@ function shortSha(sha) {
 
 function formatBuildVersion(version, sha) {
   const short = shortSha(sha);
-  return `v${version || '2.7.0'}${short ? ` (${short})` : ''}`;
+  return `v${version || '2.7.1'}${short ? ` (${short})` : ''}`;
 }
 
 function applyVersionInfo(cfg) {
-  const version = (cfg && cfg.currentVersion) || '2.7.0';
+  const version = (cfg && cfg.currentVersion) || '2.7.1';
   const sha = cfg && (cfg.currentSha || cfg.installedSha || cfg.bundledSha);
   const label = formatBuildVersion(version, sha);
   const footer = $('title-version');

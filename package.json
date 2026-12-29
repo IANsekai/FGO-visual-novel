@@ -1,7 +1,7 @@
 {
   "name": "fgo-vn-desktop",
-  "version": "2.7.0",
-  "description": "FGO 剧情视觉小说离线桌面客户端 v2.7.0（离线资源默认存放 D 盘并支持自定义迁移）",
+  "version": "2.7.1",
+  "description": "FGO 剧情视觉小说离线桌面客户端 v2.7.1（修复终章目录顺序、标题标记与过场对应；离线资源默认 D 盘可自定义）",
   "main": "src/main/main.js",
   "scripts": {
     "start": "electron .",

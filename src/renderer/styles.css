@@ -126,6 +126,23 @@ aside {
 .quest-item:hover { background: #202634; }
 .quest-item.active { background: #1e2c44; border-color: var(--accent); }
 .quest-item.completed .quest-title::after { content: " ✓"; color: var(--green); font-size: 11px; }
+.quest-item.is-aux-entry {
+  margin-left: 16px;
+  padding-left: 9px;
+  border-left: 2px solid #34435b;
+  border-radius: 0 6px 6px 0;
+}
+.quest-item.is-prelude-entry { opacity: 0.82; }
+.quest-section-tag {
+  display: inline-block;
+  margin-right: 3px;
+  color: #8fb7ff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+.is-aux-entry .quest-section-tag { color: #91a0b8; font-weight: 500; }
+.is-prelude-entry .quest-section-tag { color: #f3c56d; }
 .quest-title { font-size: 13px; font-weight: 500; line-height: 1.4; }
 .quest-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
 
