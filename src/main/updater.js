@@ -1,11 +1,12 @@
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
+const zlib = require('zlib');
 const { app, net } = require('electron');
 
 const DEFAULT_REPO = 'IANsekai/FGO-visual-novel';
 const DEFAULT_BRANCH = 'main';
-const FALLBACK_VERSION = '2.2.0';
+const FALLBACK_VERSION = '2.2.1';
 
 // 允许被 GitHub 更新器覆盖的源码路径白名单（绝对不触碰 data/、node_modules/、dist/、.git/）
 function isAllowedUpdateFile(repoPath) {
@@ -24,6 +25,99 @@ function isAllowedUpdateFile(repoPath) {
   if (exactAllowed.has(clean)) return true;
   if (clean.startsWith('src/')) return true;
   return false;
+}
+
+function decodeXmlEntities(value) {
+  return String(value || '')
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+
+function parseLatestCommitAtom(xml) {
+  const entryMatch = String(xml || '').match(/<entry\b[^>]*>([\s\S]*?)<\/entry>/i);
+  if (!entryMatch) return null;
+  const entry = entryMatch[1];
+  const shaMatch = entry.match(/Grit::Commit\/([0-9a-f]{7,40})/i) || entry.match(/\/commit\/([0-9a-f]{7,40})/i);
+  if (!shaMatch) return null;
+  const titleMatch = entry.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
+  const updatedMatch = entry.match(/<updated\b[^>]*>([^<]+)<\/updated>/i);
+  return {
+    sha: shaMatch[1].toLowerCase(),
+    commitMessage: decodeXmlEntities(titleMatch ? titleMatch[1] : '').replace(/\s+/g, ' ').trim(),
+    commitDate: updatedMatch ? updatedMatch[1].trim() : '',
+    source: 'atom'
+  };
+}
+
+function parseZipEntries(zipBuffer) {
+  const buffer = Buffer.isBuffer(zipBuffer) ? zipBuffer : Buffer.from(zipBuffer);
+  if (buffer.length < 22) throw new Error('仓库快照不是有效的 ZIP 文件');
+
+  let eocd = -1;
+  const minEocdOffset = Math.max(0, buffer.length - 65557);
+  for (let i = buffer.length - 22; i >= minEocdOffset; i -= 1) {
+    if (buffer.readUInt32LE(i) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd < 0) throw new Error('仓库快照不是有效的 ZIP 文件');
+
+  const entryCount = buffer.readUInt16LE(eocd + 10);
+  const centralOffset = buffer.readUInt32LE(eocd + 16);
+  if (entryCount === 0xffff || centralOffset === 0xffffffff) {
+    throw new Error('仓库快照过大，暂不支持 ZIP64 格式');
+  }
+
+  const files = [];
+  let offset = centralOffset;
+  for (let i = 0; i < entryCount; i += 1) {
+    if (offset + 46 > buffer.length || buffer.readUInt32LE(offset) !== 0x02014b50) {
+      throw new Error('仓库快照的 ZIP 目录损坏');
+    }
+    const method = buffer.readUInt16LE(offset + 10);
+    const compressedSize = buffer.readUInt32LE(offset + 20);
+    const uncompressedSize = buffer.readUInt32LE(offset + 24);
+    const nameLength = buffer.readUInt16LE(offset + 28);
+    const extraLength = buffer.readUInt16LE(offset + 30);
+    const commentLength = buffer.readUInt16LE(offset + 32);
+    const localOffset = buffer.readUInt32LE(offset + 42);
+    if (compressedSize === 0xffffffff || uncompressedSize === 0xffffffff || localOffset === 0xffffffff) {
+      throw new Error('仓库快照包含暂不支持的 ZIP64 文件');
+    }
+
+    const nameStart = offset + 46;
+    const nameEnd = nameStart + nameLength;
+    if (nameEnd > buffer.length) throw new Error('仓库快照的 ZIP 文件名损坏');
+    const fullName = buffer.toString('utf8', nameStart, nameEnd).replace(/\\/g, '/');
+    offset = nameEnd + extraLength + commentLength;
+    if (fullName.endsWith('/') || fullName.includes('\0')) continue;
+
+    if (localOffset + 30 > buffer.length || buffer.readUInt32LE(localOffset) !== 0x04034b50) {
+      throw new Error('仓库快照的 ZIP 本地文件头损坏');
+    }
+    const localNameLength = buffer.readUInt16LE(localOffset + 26);
+    const localExtraLength = buffer.readUInt16LE(localOffset + 28);
+    const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+    const dataEnd = dataStart + compressedSize;
+    if (dataEnd > buffer.length) throw new Error('仓库快照的 ZIP 文件数据不完整');
+    const compressed = buffer.subarray(dataStart, dataEnd);
+
+    let data;
+    if (method === 0) data = Buffer.from(compressed);
+    else if (method === 8) data = zlib.inflateRawSync(compressed);
+    else continue;
+
+    const slash = fullName.indexOf('/');
+    const relPath = slash >= 0 ? fullName.slice(slash + 1) : fullName;
+    if (relPath) files.push({ relPath, buf: data });
+  }
+  return files;
 }
 
 class GitHubUpdater {
@@ -175,6 +269,65 @@ class GitHubUpdater {
     throw new Error(`下载 ${filePath} 失败: ${lastErr ? lastErr.message : '网络超时'}`);
   }
 
+  async fetchCommitFromAtom(repo, branch) {
+    const branchPath = String(branch || '').split('/').map(encodeURIComponent).join('/');
+    const url = `https://github.com/${repo}/commits/${branchPath}.atom`;
+    const res = await this.fetchWithTimeout(url, {
+      Accept: 'application/atom+xml, application/xml;q=0.9, */*;q=0.8'
+    }, 20000);
+    if (!res.ok) throw new Error(`提交源返回 HTTP ${res.status}`);
+    const info = parseLatestCommitAtom(await res.text());
+    if (!info) throw new Error('提交源返回的数据格式无法识别');
+    return info;
+  }
+
+  async fetchCommitFromApi(repo, branch) {
+    const url = `https://api.github.com/repos/${repo}/commits/${encodeURIComponent(branch)}`;
+    const res = await this.fetchWithTimeout(url, { Accept: 'application/vnd.github+json' }, 20000);
+    if (!res.ok) {
+      if (res.status === 404) {
+        throw new Error(`找不到仓库或分支：${repo} (${branch})，请确认仓库为 Public 且已推送 ${branch} 分支`);
+      }
+      if (res.status === 403) {
+        const err = new Error('GitHub API 请求频率受限（每小时 60 次），请稍后再试');
+        err.code = 'GITHUB_RATE_LIMIT';
+        throw err;
+      }
+      throw new Error(`GitHub 接口返回 HTTP ${res.status}`);
+    }
+    const data = await res.json();
+    return {
+      sha: data.sha,
+      commitMessage: (data.commit && data.commit.message) ? data.commit.message.split('\n')[0] : '',
+      commitDate: (data.commit && data.commit.committer && data.commit.committer.date) || '',
+      source: 'api'
+    };
+  }
+
+  async fetchLatestCommitInfo(repo, branch) {
+    let atomError = null;
+    try {
+      return await this.fetchCommitFromAtom(repo, branch);
+    } catch (err) {
+      atomError = err;
+    }
+    try {
+      return await this.fetchCommitFromApi(repo, branch);
+    } catch (apiErr) {
+      if (apiErr.code === 'GITHUB_RATE_LIMIT' && atomError) {
+        throw new Error(`备用提交源不可用（${atomError.message}），GitHub API 同时已触发频率限制，请稍后再试`);
+      }
+      throw apiErr;
+    }
+  }
+
+  async fetchArchiveFiles(repo, ref) {
+    const url = `https://codeload.github.com/${repo}/zip/${encodeURIComponent(ref)}`;
+    const res = await this.fetchWithTimeout(url, { Accept: 'application/zip, application/octet-stream;q=0.9, */*;q=0.8' }, 60000);
+    if (!res.ok) throw new Error(`仓库快照下载失败 (HTTP ${res.status})`);
+    return parseZipEntries(Buffer.from(await res.arrayBuffer()));
+  }
+
   compareSemver(a, b) {
     const pa = String(a || '0.0.0').split('.').map((n) => parseInt(n, 10) || 0);
     const pb = String(b || '0.0.0').split('.').map((n) => parseInt(n, 10) || 0);
@@ -189,23 +342,11 @@ class GitHubUpdater {
     const repo = String(customRepo || cfg.repo || DEFAULT_REPO).trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/\/+$/, '');
     const branch = String(customBranch || cfg.branch || DEFAULT_BRANCH).trim() || DEFAULT_BRANCH;
 
-    // 1. 拉取远程分支最新 commit 信息
-    const commitUrl = `https://api.github.com/repos/${repo}/commits/${encodeURIComponent(branch)}`;
-    const commitRes = await this.fetchWithTimeout(commitUrl, { Accept: 'application/vnd.github+json' }, 20000);
-    if (!commitRes.ok) {
-      if (commitRes.status === 404) {
-        throw new Error(`找不到仓库或分支：${repo} (${branch})，请确认仓库为 Public 且已推送 ${branch} 分支`);
-      }
-      if (commitRes.status === 403) {
-        throw new Error('GitHub API 请求频率受限（每小时 60 次），请稍后再试');
-      }
-      throw new Error(`GitHub 接口返回 HTTP ${commitRes.status}`);
-    }
-
-    const commitData = await commitRes.json();
-    const remoteSha = commitData.sha;
-    const commitMessage = (commitData.commit && commitData.commit.message) ? commitData.commit.message.split('\n')[0] : '';
-    const commitDate = (commitData.commit && commitData.commit.committer && commitData.commit.committer.date) || '';
+    // 1. 优先从 GitHub 的公开 Atom 提交源获取最新提交（不受 API 60 次/小时限制）。
+    const latest = await this.fetchLatestCommitInfo(repo, branch);
+    const remoteSha = latest.sha;
+    const commitMessage = latest.commitMessage;
+    const commitDate = latest.commitDate;
 
     // 2. 拉取远程 package.json 获取版本号
     let remoteVersion = cfg.currentVersion;
@@ -241,6 +382,7 @@ class GitHubUpdater {
       shaDifferent,
       commitMessage,
       commitDate,
+      commitSource: latest.source,
       hasUpdate,
       canForceSync: !localSha || shaDifferent,
       isPackaged: app.isPackaged
@@ -270,41 +412,67 @@ class GitHubUpdater {
         targetVersion = info.remoteVersion;
       }
 
-      emit({ phase: 'tree', percent: 15, message: '正在获取仓库文件清单...' });
-      const treeUrl = `https://api.github.com/repos/${cleanRepo}/git/trees/${targetSha}?recursive=1`;
-      const treeRes = await this.fetchWithTimeout(treeUrl, { Accept: 'application/vnd.github+json' }, 20000);
-      if (!treeRes.ok) {
-        throw new Error(`获取文件树失败 (HTTP ${treeRes.status})`);
-      }
-      const treeData = await treeRes.json();
-      const allBlobs = (treeData.tree || [])
-        .filter((item) => item.type === 'blob' && isAllowedUpdateFile(item.path))
-        .map((item) => item.path);
-
-      if (allBlobs.length === 0) {
-        throw new Error('未在仓库中找到可更新的客户端源码文件');
-      }
-
-      // 区分源码模式 vs 打包 .exe 热更新模式
-      let filesToDownload = allBlobs;
+      let downloadedFiles = [];
       let skippedMainChanges = false;
-      if (app.isPackaged) {
-        filesToDownload = allBlobs.filter((p) => p.startsWith('src/renderer/'));
-        skippedMainChanges = allBlobs.some((p) => p.startsWith('src/main/') || p.startsWith('src/preload/'));
-      }
 
-      const downloadedFiles = [];
-      let done = 0;
-
-      for (const relPath of filesToDownload) {
+      // 优先使用仓库 ZIP 快照：一次请求拿到全部文件，不消耗 GitHub API 限额。
+      emit({ phase: 'tree', percent: 15, message: '正在下载仓库快照（无需 GitHub API）...' });
+      try {
+        const archiveFiles = await this.fetchArchiveFiles(cleanRepo, targetSha);
+        const allowedFiles = archiveFiles.filter((file) => isAllowedUpdateFile(file.relPath));
+        if (allowedFiles.length === 0) {
+          throw new Error('未在仓库快照中找到可更新的客户端源码文件');
+        }
+        skippedMainChanges = app.isPackaged && allowedFiles.some((file) =>
+          file.relPath.startsWith('src/main/') || file.relPath.startsWith('src/preload/')
+        );
+        downloadedFiles = app.isPackaged
+          ? allowedFiles.filter((file) => file.relPath.startsWith('src/renderer/'))
+          : allowedFiles;
         emit({
           phase: 'download',
-          percent: 20 + Math.round((done / filesToDownload.length) * 65),
-          message: `正在拉取 (${done + 1}/${filesToDownload.length})：${relPath}`
+          percent: 80,
+          message: `已从仓库快照读取 ${downloadedFiles.length} 个更新文件`
         });
-        const buf = await this.fetchRawFileWithFallback(cleanRepo, targetSha, relPath);
-        downloadedFiles.push({ relPath, buf });
-        done += 1;
+      } catch (archiveErr) {
+        emit({ phase: 'tree', percent: 15, message: '仓库快照不可用，正在回退 GitHub API...' });
+        const treeUrl = `https://api.github.com/repos/${cleanRepo}/git/trees/${targetSha}?recursive=1`;
+        const treeRes = await this.fetchWithTimeout(treeUrl, { Accept: 'application/vnd.github+json' }, 20000);
+        if (!treeRes.ok) {
+          throw new Error(`获取文件树失败 (HTTP ${treeRes.status})：${archiveErr.message}`);
+        }
+        const treeData = await treeRes.json();
+        const allBlobs = (treeData.tree || [])
+          .filter((item) => item.type === 'blob' && isAllowedUpdateFile(item.path))
+          .map((item) => item.path);
+        if (allBlobs.length === 0) {
+          throw new Error('未在仓库中找到可更新的客户端源码文件');
+        }
+
+        // 区分源码模式 vs 打包 .exe 热更新模式
+        let filesToDownload = allBlobs;
+        if (app.isPackaged) {
+          filesToDownload = allBlobs.filter((p) => p.startsWith('src/renderer/'));
+          skippedMainChanges = allBlobs.some((p) => p.startsWith('src/main/') || p.startsWith('src/preload/'));
+        }
+
+        let done = 0;
+        for (const relPath of filesToDownload) {
+          emit({
+            phase: 'download',
+            percent: 20 + Math.round((done / filesToDownload.length) * 65),
+            message: `正在拉取 (${done + 1}/${filesToDownload.length})：${relPath}`
+          });
+          const buf = await this.fetchRawFileWithFallback(cleanRepo, targetSha, relPath);
+          downloadedFiles.push({ relPath, buf });
+          done += 1;
+        }
+      }
+
+      if (app.isPackaged && downloadedFiles.length === 0) {
+        throw new Error(skippedMainChanges
+          ? '本次更新包含主进程/预加载代码变更，安装版无法直接热更新；请安装新版安装包。'
+          : '本次更新不包含需要热更新的界面文件');
       }
 
       // 全部文件校验下载完成后，统一原子落盘，避免写一半损坏程序

@@ -1,7 +1,7 @@
 {
   "name": "fgo-vn-desktop",
-  "version": "2.2.0",
-  "description": "FGO 剧情视觉小说离线桌面客户端 v2.2.0（FGO 风格标题页、更新检测与版本标识、GitHub 一键增量更新）",
+  "version": "2.2.1",
+  "description": "FGO 剧情视觉小说离线桌面客户端 v2.2.1（FGO 风格标题页、免 API 限额更新、自动存档与 GitHub 一键增量更新）",
   "main": "src/main/main.js",
   "scripts": {
     "start": "electron .",
