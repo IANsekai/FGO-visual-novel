@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FGO 剧情视觉小说客户端 v2</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+
+<header>
+  <h1>FGO 视觉小说 v2</h1>
+  <select id="war-select" style="max-width: 280px;"></select>
+  <input id="custom-war" type="number" placeholder="war_id" style="width: 78px;" />
+  <button id="btn-load-war" class="primary">进入</button>
+  <button id="btn-open-saves" class="gold" title="保存/读取多槽位进度与章节阅读统计 (Ctrl+S)">💾 存档/读档</button>
+  <button id="btn-open-dm" title="同步全服章节目录、一键批量离线下载与存储管理">📦 全章节与离线</button>
+  <input id="master-name" type="text" value="藤丸立香" placeholder="御主名" style="width: 86px;" title="替换剧本中的 [%1]" />
+
+  <div class="audio-bar" title="BGM 音量与静音控制">
+    <button id="btn-mute" aria-label="静音切换">🔊</button>
+    <input id="bgm-volume" type="range" min="0" max="100" value="45" />
+    <span id="bgm-vol-label" class="audio-vol-label">45%</span>
+  </div>
+
+  <div class="spacer"></div>
+  <div id="batch-mini-pill" class="batch-mini-pill" title="点击查看后台批量下载进度">
+    ⏳ 队列下载中…
+  </div>
+  <span id="source-badge" class="source-badge">检测数据源…</span>
+  <span id="status-text" class="status">准备就绪</span>
+</header>
+
+<main>
+  <aside id="quest-list">
+    <div style="color: var(--text-muted); font-size: 13px; padding: 12px;">
+      正在初始化主线列表…
+    </div>
+  </aside>
+
+  <section class="stage-wrapper">
+    <div class="stage" id="vn-stage">
+      <div id="bg-layer"></div>
+      <div id="chara-layer"></div>
+
+      <div id="section-badge">准备中…</div>
+      <div id="stage-toast">⚡ 已快速存档</div>
+
+      <div id="audio-unlock-toast" title="点击启用 BGM 播放">
+        🔇 点击此处或画面任意位置开启 BGM
+      </div>
+
+      <div id="banner-overlay">
+        <div id="banner-kicker"></div>
+        <h3 id="banner-title"></h3>
+        <p id="banner-desc"></p>
+      </div>
+
+      <div id="choice-layer"></div>
+
+      <div id="dialogue-box">
+        <div id="speaker-name">系统</div>
+        <div id="dialogue-text">正在初始化主线剧本，支持点击画面或按空格 / 回车键推进剧情。</div>
+        <div class="box-footer">
+          <div id="bgm-pill" class="bgm-pill" title="点击切换 BGM 静音">
+            <span class="bgm-dot"></span>
+            <span id="bgm-hint">BGM: 无</span>
+          </div>
+          <span class="click-hint">点击画面 / 空格继续 · F5 快存 / F9 快读 ▸</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button id="btn-prev">← 上一句</button>
+      <button id="btn-next" class="primary">下一句 →</button>
+      <button id="btn-quick-save" title="快捷键 F5">⚡ 快存 (F5)</button>
+      <button id="btn-quick-load" title="快捷键 F9">↩️ 快读 (F9)</button>
+      <button id="btn-auto">自动播放：关</button>
+      <button id="btn-continuous" class="active-toggle" title="本节读完后自动衔接下一节与下一章">连续章节：开</button>
+      <button id="btn-face-toggle" class="active-toggle" title="Canvas 表情差分拼脸">表情拼脸：开</button>
+      <button id="btn-backlog">历史记录</button>
+      <button id="btn-face-inspect">在场表情</button>
+      <button id="btn-ast">AST</button>
+      <span class="progress-info" id="progress-info">0 / 0</span>
+    </div>
+  </section>
+</main>
+
+<!-- 通用信息弹窗（历史记录 / 在场表情 / AST） -->
+<div class="modal-backdrop" id="modal-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <strong id="modal-title">标题</strong>
+      <button id="btn-close-modal">关闭</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<!-- 存档 / 读档 & 章节阅读进度弹窗 -->
+<div class="modal-backdrop" id="saves-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <strong>💾 存档管理与阅读进度</strong>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button id="btn-saves-tab-slots" class="tab-btn active">存档槽位 (12)</button>
+        <button id="btn-saves-tab-progress" class="tab-btn">📊 章节阅读进度</button>
+        <button id="btn-close-saves">关闭</button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div id="saves-view-slots">
+        <div class="save-note-row">
+          <input id="save-note-input" type="text" placeholder="可选：给本次存档加个备注（如：卡美洛高文战前、妖精国第10节）" style="flex:1;" />
+        </div>
+        <div id="saves-special-grid" class="save-top-grid"></div>
+        <div id="saves-slots-grid" class="save-slots-grid"></div>
+      </div>
+
+      <div id="saves-view-progress" style="display:none;">
+        <div id="chapter-progress-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 全章节目录 & 离线批量下载管理器弹窗 -->
+<div class="modal-backdrop" id="dm-backdrop">
+  <div class="modal">
+    <div class="modal-header">
+      <strong>📦 全章节目录与离线下载管理器</strong>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        <button id="btn-sync-catalog" class="primary">🔄 拉取全服所有章节</button>
+        <button id="btn-offline-only">纯离线模式：关</button>
+        <button id="btn-open-datadir">打开数据目录</button>
+        <button id="btn-close-dm">关闭</button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div class="dm-summary">
+        <div class="dm-summary-row">
+          <div id="dm-disk-stats" style="font-size:13px;font-weight:600;">正在统计本地占用…</div>
+          <button id="btn-dm-refresh">刷新统计</button>
+        </div>
+        <div id="dm-data-path" class="dm-path">数据目录：--</div>
+      </div>
+
+      <div id="dm-batch-banner" class="dm-batch-banner">
+        <div class="dm-summary-row">
+          <strong id="dm-batch-title" style="font-size:13px;color:#b8d7ff;">批量下载队列运行中…</strong>
+          <button id="btn-cancel-batch" class="danger">停止整个队列</button>
+        </div>
+        <div class="dm-progress-bar"><div id="dm-batch-fill" class="dm-progress-fill"></div></div>
+        <div id="dm-batch-text" class="dm-progress-text">准备中…</div>
+      </div>
+
+      <div class="tabs" id="dm-category-tabs">
+        <button class="tab-btn active" data-cat="main">全部主线</button>
+        <button class="tab-btn" data-cat="part1">第一部</button>
+        <button class="tab-btn" data-cat="part15">1.5部</button>
+        <button class="tab-btn" data-cat="part2">第二部</button>
+        <button class="tab-btn" data-cat="ordeal">奏章与后续</button>
+        <button class="tab-btn" data-cat="event">活动与支线</button>
+        <button class="tab-btn" data-cat="downloaded">已离线</button>
+      </div>
+
+      <div class="dm-toolbar">
+        <input id="dm-search" type="text" placeholder="搜索章节名或 war_id…" style="width: 210px;" />
+        <button id="btn-dl-all-main" class="primary">⬇️ 一键下载全部主线</button>
+        <button id="btn-dl-selected" class="gold">⬇️ 下载已勾选 (0)</button>
+        <button id="btn-select-undownloaded">全选当前未下载</button>
+        <button id="btn-clear-selection">清空勾选</button>
+        <input id="dm-custom-war" type="number" placeholder="自定义 war_id" style="width: 118px; margin-left: auto;" />
+        <button id="btn-dm-custom-download">单章下载</button>
+      </div>
+
+      <div id="dm-chapter-list" class="dm-list"></div>
+    </div>
+  </div>
+</div>
+
+<script src="./app.js"></script>
+</body>
+</html>
