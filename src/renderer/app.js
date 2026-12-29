@@ -1709,7 +1709,9 @@ async function loadWar(warId, options = {}) {
     startStepPtr = 0,
     keepAuto = false,
     readerResume = null,
-    redirectDepth = 0
+    redirectDepth = 0,
+    startScriptId = null,
+    startScriptLine = null
   } = options;
   if (app.moviePlayer && app.moviePlayer.isActive()) app.moviePlayer.stop();
   if (!keepAuto) stopAuto();
@@ -1803,7 +1805,9 @@ async function loadWar(warId, options = {}) {
         keepAuto,
         showSectionCard: startStepPtr === 0,
         autoSave: false,
-        readerResume
+        readerResume,
+        startScriptId,
+        startScriptLine
       });
     } else {
       $('speaker-name').textContent = '提示';
@@ -2248,7 +2252,7 @@ function fetchQuestAst(questIdx) {
         try {
           const rawText = await loadScriptRawText(sc);
           if (!rawText) continue;
-          const parsed = parseFgoScript(rawText);
+          const parsed = parseFgoScript(rawText, sc.scriptId);
           if (parsed.some((n) => n.type === 'dialogue' || n.type === 'choice' || n.type === 'movie')) {
             hasPlayableContent = true;
           }
@@ -2325,6 +2329,30 @@ function preloadNextQuest(currentIdx) {
   }
 }
 
+// 把缺失报告里的“剧本文件 + 行号”映射回当前关卡的停止点（对话/选项）。
+function findStopIndexForScriptLine(ast, stopIndices, scriptId, lineNumber) {
+  const targetScript = String(scriptId || '');
+  const targetLine = Number(lineNumber);
+  if (!targetScript || !Number.isFinite(targetLine)) return -1;
+  let previous = -1;
+  for (let i = 0; i < stopIndices.length; i += 1) {
+    const node = ast[stopIndices[i]];
+    if (!node || String(node.scriptId || '') !== targetScript) continue;
+    const start = Number(node.lineStart) || 0;
+    const end = Number(node.lineEnd) || start;
+    if (start > 0 && targetLine >= start && targetLine <= end) return i;
+    if (start > 0 && start <= targetLine) previous = i;
+  }
+  if (previous >= 0) return previous;
+  for (let i = 0; i < stopIndices.length; i += 1) {
+    const node = ast[stopIndices[i]];
+    if (!node || String(node.scriptId || '') !== targetScript) continue;
+    const start = Number(node.lineStart) || 0;
+    if (start >= targetLine) return i;
+  }
+  return -1;
+}
+
 async function loadQuest(questIdx, options = {}) {
   const {
     startStep = 0,
@@ -2332,7 +2360,9 @@ async function loadQuest(questIdx, options = {}) {
     showSectionCard = true,
     direction = 1,
     autoSave = true,
-    readerResume = null
+    readerResume = null,
+    startScriptId = null,
+    startScriptLine = null
   } = options;
   if (questIdx < 0 || questIdx >= app.quests.length) return;
   if (app.isTransitioning) return;
@@ -2392,6 +2422,14 @@ async function loadQuest(questIdx, options = {}) {
     } else if (!showSectionCard && app.stopIndices.length > 1 && app.ast[app.stopIndices[0]].type === 'section_start') {
       targetPtr = 1;
     }
+    if (startScriptId && startScriptLine) {
+      const jumpPtr = findStopIndexForScriptLine(app.ast, app.stopIndices, startScriptId, startScriptLine);
+      if (jumpPtr >= 0) {
+        targetPtr = jumpPtr;
+      } else {
+        console.warn(`未找到 ${startScriptId}.txt 第 ${startScriptLine} 行对应的台词节点，已从关卡开头开始。`);
+      }
+    }
 
     goToStep(targetPtr);
     if (autoSave) await commitAutoSaveAndProgress();
@@ -2408,25 +2446,33 @@ async function loadQuest(questIdx, options = {}) {
 // ==========================================
 // FGO 原始脚本解析器
 // ==========================================
-function parseFgoScript(rawText) {
+function parseFgoScript(rawText, scriptId = '') {
   const lines = rawText.replace(/\r\n/g, '\n').split('\n');
   const ast = [];
+  const scriptSourceId = String(scriptId || '');
 
   let inDialogue = false;
   let currentSpeaker = '';
   let dialogueLines = [];
+  let dialogueLineNumbers = [];
   let pendingChoices = [];
+  let pendingChoiceLines = [];
 
   function flushDialogue(keepSpeaker = false) {
     if (!inDialogue && dialogueLines.length === 0) return;
     const raw = dialogueLines.join('\n').trim();
     const html = formatDialogueText(raw);
     if (html) {
+      const lineStart = dialogueLineNumbers.length ? Math.min(...dialogueLineNumbers) : 0;
+      const lineEnd = dialogueLineNumbers.length ? Math.max(...dialogueLineNumbers) : 0;
       ast.push({
         type: 'dialogue',
         speaker: cleanSpeakerName(currentSpeaker),
         html,
-        raw
+        raw,
+        scriptId: scriptSourceId,
+        lineStart,
+        lineEnd
       });
     }
     if (!keepSpeaker) {
@@ -2434,17 +2480,29 @@ function parseFgoScript(rawText) {
       currentSpeaker = '';
     }
     dialogueLines = [];
+    dialogueLineNumbers = [];
   }
 
   function flushChoices() {
     if (pendingChoices.length > 0) {
-      ast.push({ type: 'choice', options: [...pendingChoices] });
+      const lineStart = pendingChoiceLines.length ? Math.min(...pendingChoiceLines) : 0;
+      const lineEnd = pendingChoiceLines.length ? Math.max(...pendingChoiceLines) : 0;
+      ast.push({
+        type: 'choice',
+        options: [...pendingChoices],
+        scriptId: scriptSourceId,
+        lineStart,
+        lineEnd
+      });
       pendingChoices = [];
+      pendingChoiceLines = [];
     }
   }
 
-  for (const rawLine of lines) {
+  for (let lineIdx = 0; lineIdx < lines.length; lineIdx += 1) {
+    const rawLine = lines[lineIdx];
     const line = rawLine.trim();
+    const lineNumber = lineIdx + 1;
 
     if (!line) {
       if (inDialogue) flushDialogue(false);
@@ -2466,6 +2524,7 @@ function parseFgoScript(rawText) {
         index: Number(choiceMatch[1]),
         text: formatDialogueText(choiceMatch[2].trim())
       });
+      pendingChoiceLines.push(lineNumber);
       continue;
     }
 
@@ -2495,6 +2554,7 @@ function parseFgoScript(rawText) {
     if (inDialogue) {
       if (line.includes('[')) parseCommandTags(line, ast);
       dialogueLines.push(line);
+      dialogueLineNumbers.push(lineNumber);
       if (line.includes('[k]') || line.includes('[page]')) flushDialogue(true);
       continue;
     }
@@ -2507,6 +2567,7 @@ function parseFgoScript(rawText) {
     if (line.includes('[')) parseCommandTags(line, ast);
     currentSpeaker = '';
     dialogueLines.push(line);
+    dialogueLineNumbers.push(lineNumber);
     inDialogue = true;
     if (line.includes('[k]') || line.includes('[page]')) flushDialogue(false);
   }
@@ -3819,7 +3880,12 @@ function renderMissingReportHtml(report, failedCount) {
       if (usage.line > 0) {
         const lines = report.scriptLines.get(usage.scriptId) || [];
         const context = detectReportDialogue(lines, usage.line);
-        const formatDialogue = (d) => `<div style="margin-top:2px;"><strong>${d.speaker ? `${escapeHtml(d.speaker)}：` : '旁白：'}</strong>${escapeHtml(cleanReportDialogue(d.text))}</div>`;
+        const jumpQuest = (usage.quests || [])[0] || null;
+        const jumpButton = (d) => {
+          if (!jumpQuest || !d.line) return '';
+          return `<button type="button" data-jump-war="${report.warId}" data-jump-quest="${jumpQuest.questId}" data-jump-script="${escapeHtml(String(usage.scriptId))}" data-jump-line="${d.line}" style="margin-left:6px;padding:0;border:0;background:none;color:var(--accent);cursor:pointer;font:inherit;font-size:11px;text-decoration:underline;">跳到这句</button>`;
+        };
+        const formatDialogue = (d) => `<div style="margin-top:2px;"><strong>${d.speaker ? `${escapeHtml(d.speaker)}：` : '旁白：'}</strong>${escapeHtml(cleanReportDialogue(d.text))}${jumpButton(d)}</div>`;
         const before = context.before.map((d) => `<div style="margin-top:4px;"><span style="color:var(--text-muted);">前文（第 ${d.line} 行）</span>${formatDialogue(d)}</div>`).join('');
         const after = context.after.map((d) => `<div style="margin-top:4px;"><span style="color:var(--text-muted);">后文（第 ${d.line} 行）</span>${formatDialogue(d)}</div>`).join('');
         contextHtml = `${before}${after}`;
@@ -3849,10 +3915,62 @@ async function showMissingReport(warId) {
     const entry = localIndex.manifest.chapters && localIndex.manifest.chapters[String(numWarId)];
     const failedCount = entry && entry.counts ? Number(entry.counts.failed) || 0 : 0;
     openModal('🔍 缺失资源定位', renderMissingReportHtml(report, failedCount));
+    $('modal-body').querySelectorAll('[data-jump-quest]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        void jumpToMissingDialogue(
+          Number(btn.dataset.jumpWar),
+          Number(btn.dataset.jumpQuest),
+          btn.dataset.jumpScript,
+          Number(btn.dataset.jumpLine)
+        );
+      });
+    });
     setStatus(`缺失定位完成：war/${numWarId} 发现 ${report.missing.length} 项本地缺失`);
   } catch (err) {
     openModal('🔍 缺失资源定位', `<div style="padding:14px;color:var(--danger);line-height:1.8;">定位失败：${escapeHtml(err.message)}</div>`);
     setStatus(`缺失定位失败：${err.message}`);
+  }
+}
+
+async function jumpToMissingDialogue(warId, questId, scriptId, lineNumber) {
+  const numWarId = Number(warId);
+  const numQuestId = Number(questId);
+  const numLine = Number(lineNumber);
+  if (!desktop || !numWarId || !numQuestId || !scriptId || !numLine) return;
+  $('modal-backdrop').style.display = 'none';
+  $('saves-backdrop').style.display = 'none';
+  $('dm-backdrop').style.display = 'none';
+  setStatus(`正在跳转到 ${scriptId}.txt 第 ${numLine} 行…`);
+  const jumpOptions = {
+    startQuestId: numQuestId,
+    startScriptId: String(scriptId),
+    startScriptLine: numLine
+  };
+  try {
+    if (app.isTitleVisible) {
+      // startGameFromTitle 负责标题页忙碌状态、自动存档检查和隐藏标题页。
+      await startGameFromTitle(numWarId, 0, 0, '', jumpOptions);
+      return;
+    }
+    if (Number(app.warId) === numWarId && Array.isArray(app.quests) && app.quests.length > 0) {
+      const questIdx = app.quests.findIndex((q) => Number(q.id) === numQuestId);
+      if (questIdx >= 0) {
+        for (let i = 0; i < 30 && app.isTransitioning; i += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+        await loadQuest(questIdx, {
+          startScriptId: String(scriptId),
+          startScriptLine: numLine,
+          keepAuto: false,
+          showSectionCard: false
+        });
+        return;
+      }
+    }
+    const ok = await loadWar(numWarId, { ...jumpOptions, keepAuto: false });
+    if (!ok) showStageToast('跳转失败，请确认该章节已完整下载。', 'error');
+  } catch (err) {
+    showStageToast(`跳转失败：${err.message}`, 'error');
   }
 }
 
