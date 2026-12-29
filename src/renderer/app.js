@@ -283,6 +283,8 @@ async function refreshStorageInfo() {
   if (info.readingProgress) localIndex.readingProgress = info.readingProgress;
   if (info.batchState) localIndex.batchState = info.batchState;
   localIndex.resourceWarning = info.resourceWarning || '';
+  localIndex.dataDir = info.dataDir || '';
+  localIndex.cacheDir = info.cacheDir || '';
   mergeWarCatalog(info.warCatalog);
 
   refreshChapterSelectLabels();
@@ -3563,17 +3565,19 @@ function renderDownloadManager() {
     $('dm-disk-stats').textContent =
       `目录共 ${totalCatalog} 章（主线 ${mainCount}）· 已离线 ${chCount} 章 · 占用 ${formatBytes(stats.totalBytes)}（剧本 ${formatBytes(breakdown.scripts?.bytes || 0)} / 背景 ${formatBytes(breakdown.back?.bytes || 0)} / 立绘 ${formatBytes(breakdown.chara?.bytes || 0)} / 特殊图层 ${formatBytes(breakdown.images?.bytes || 0)} / 动画 ${formatBytes(breakdown.movies?.bytes || 0)} / BGM ${formatBytes(breakdown.bgm?.bytes || 0)}）`;
     $('dm-data-path').textContent = `离线资源目录：${resourceDir || '--'}`;
+    const cachePathEl = $('dm-cache-path');
+    if (cachePathEl) {
+      cachePathEl.textContent = `数据目录：${localIndex.dataDir || '--'} · 缓存目录：${localIndex.cacheDir || '--'}`;
+    }
     const noteEl = $('dm-storage-note');
     if (noteEl) {
-      const onSystemDrive = /^[cC]:[\\/]/.test(resourceDir);
-      const warningText = localIndex.resourceWarning
-        || (onSystemDrive ? '当前离线资源仍在 C 盘，建议点击「更改资源目录…」迁移到其他磁盘。' : '');
+      const warningText = localIndex.resourceWarning || '';
       if (warningText) {
         noteEl.textContent = `⚠ ${warningText}`;
         noteEl.classList.add('is-warning');
         noteEl.classList.remove('is-success');
       } else {
-        noteEl.textContent = '存档、设置和阅读进度仍保留在应用数据目录；离线资源可以迁移到其他磁盘。';
+        noteEl.textContent = '存档、设置、阅读进度和离线资源默认都在安装目录的 data 中；浏览器缓存固定在安装目录的 cache。';
         noteEl.classList.remove('is-warning', 'is-success');
       }
     }
@@ -4398,6 +4402,8 @@ async function bootstrap() {
     if (info.saves) localIndex.saves = info.saves;
     if (info.readingProgress) localIndex.readingProgress = info.readingProgress;
     if (info.batchState) localIndex.batchState = info.batchState;
+    localIndex.dataDir = info.dataDir || '';
+    localIndex.cacheDir = info.cacheDir || '';
     mergeWarCatalog(info.warCatalog);
     applyVersionInfo(versionInfo);
 
@@ -4479,11 +4485,11 @@ function shortSha(sha) {
 
 function formatBuildVersion(version, sha) {
   const short = shortSha(sha);
-  return `v${version || '1.0.1'}${short ? ` (${short})` : ''}`;
+  return `v${version || '1.0.2'}${short ? ` (${short})` : ''}`;
 }
 
 function applyVersionInfo(cfg) {
-  const version = (cfg && cfg.currentVersion) || '1.0.1';
+  const version = (cfg && cfg.currentVersion) || '1.0.2';
   const sha = cfg && (cfg.currentSha || cfg.installedSha || cfg.bundledSha);
   const label = formatBuildVersion(version, sha);
   const footer = $('title-version');

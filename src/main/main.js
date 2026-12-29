@@ -4,6 +4,7 @@ const path = require('path');
 const { Readable } = require('stream');
 const { app, BrowserWindow, dialog, ipcMain, protocol, shell } = require('electron');
 const { LocalStorageManager, migrateResourceData } = require('./storage');
+const { migrateInstallStorageLayout } = require('./storageLayout');
 const { ChapterDownloader } = require('./downloader');
 const { GitHubUpdater } = require('./updater');
 
@@ -34,17 +35,20 @@ const MIME_MAP = {
   '.txt': 'text/plain; charset=utf-8'
 };
 
+let storageLayout = null;
+let storageLayoutWarning = '';
+
 function resolveDataDir() {
+  if (storageLayout && storageLayout.dataDir) return storageLayout.dataDir;
   if (process.env.PORTABLE_EXECUTABLE_DIR) {
-    // 便携版：继续把数据放在便携 EXE 同目录的 data/ 下，方便整体拷贝。
+    // 便携版：数据放在便携 EXE 同目录的 data/ 下，方便整体拷贝。
     return path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'data');
   }
   if (!app.isPackaged) {
     // 源码开发：使用仓库根目录的 data/（已在 .gitignore 中忽略）。
     return path.resolve(__dirname, '..', '..', 'data');
   }
-  // 安装版：存档与离线资源必须和安装目录分离，否则升级或卸载时会被一起清掉。
-  return path.join(app.getPath('userData'), 'data');
+  return path.join(path.dirname(app.getPath('exe')), 'data');
 }
 
 function readStoredResourceDir(dataDir) {
@@ -60,8 +64,7 @@ function readStoredResourceDir(dataDir) {
 }
 
 function getDefaultResourceDir(dataDir) {
-  if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR) return dataDir;
-  return fs.existsSync('D:\\') ? 'D:\\FGO-VN-Data' : dataDir;
+  return dataDir;
 }
 
 function isSamePath(a, b) {
@@ -104,21 +107,13 @@ async function prepareResourceDir(dataDir) {
         resourceDir: dataDir,
         persist: false,
         source: 'fallback',
-        warning: `无法访问已设置的资源目录 ${storedDir}：${err.message}。本次临时使用应用数据目录，请连接该磁盘后在资源管理中重新选择。`
+        warning: `无法访问已设置的资源目录 ${storedDir}：${err.message}。本次临时使用 data 目录，请连接该磁盘后在资源管理中重新选择。`
       };
     }
   }
 
   const preferredDir = getDefaultResourceDir(dataDir);
   if (isSamePath(preferredDir, dataDir)) {
-    if (app.isPackaged && !process.env.PORTABLE_EXECUTABLE_DIR) {
-      return {
-        resourceDir: dataDir,
-        persist: false,
-        source: 'fallback',
-        warning: '未检测到 D 盘，本次离线资源将暂存在应用数据目录。可在资源管理中把你的数据盘设置为资源目录。'
-      };
-    }
     return { resourceDir: dataDir, persist: false, source: 'same-as-state' };
   }
 
@@ -146,23 +141,31 @@ async function prepareResourceDir(dataDir) {
   }
 }
 
-function configureSessionDataLocation() {
-  if (process.platform !== 'win32' || !app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR) return;
+function configureInstallStorage() {
+  if (!app.isPackaged) return;
+  const legacyUserDataDir = app.getPath('userData');
+  const installRoot = process.env.PORTABLE_EXECUTABLE_DIR
+    ? path.resolve(process.env.PORTABLE_EXECUTABLE_DIR)
+    : path.dirname(app.getPath('exe'));
+  const dataDir = path.join(installRoot, 'data');
+  const cacheDir = path.join(installRoot, 'cache');
   try {
-    const dataDir = path.join(app.getPath('userData'), 'data');
-    const envDir = process.env.FGO_VN_RESOURCE_DIR;
-    const storedDir = readStoredResourceDir(dataDir);
-    const resourceDir = envDir && path.isAbsolute(envDir)
-      ? path.resolve(envDir)
-      : (storedDir || getDefaultResourceDir(dataDir));
-    if (!resourceDir) return;
-    const root = path.parse(path.resolve(resourceDir)).root;
-    if (!root || /^c:[\\/]/i.test(root)) return;
-    const sessionDir = path.join(root, 'FGO-VN-Cache');
-    fs.mkdirSync(sessionDir, { recursive: true });
-    app.setPath('sessionData', sessionDir);
+    const migration = migrateInstallStorageLayout({ installRoot, legacyUserDataDir });
+    fs.mkdirSync(dataDir, { recursive: true });
+    fs.mkdirSync(cacheDir, { recursive: true });
+    app.setPath('userData', cacheDir);
+    app.setPath('sessionData', cacheDir);
+    storageLayout = { installRoot, dataDir, cacheDir, migration };
+    storageLayoutWarning = (migration.warnings || []).join('；');
   } catch (err) {
-    console.warn('无法重定向浏览器缓存目录，将使用默认位置:', err.message);
+    console.error('无法初始化安装目录内的 data/cache，将回退到兼容目录:', err);
+    storageLayoutWarning = `无法将 data/cache 迁移到安装目录：${err.message}。本次使用兼容目录，请检查安装目录写入权限。`;
+    storageLayout = {
+      installRoot,
+      dataDir: path.join(legacyUserDataDir, 'data'),
+      cacheDir: null,
+      migration: null
+    };
   }
 }
 
@@ -271,7 +274,9 @@ function registerIpcHandlers() {
       saves,
       readingProgress,
       batchState: downloader.getBatchState(),
-      resourceWarning: startupResourceWarning
+      resourceWarning: startupResourceWarning,
+      dataDir: storage.dataDir,
+      cacheDir: storageLayout && storageLayout.cacheDir ? storageLayout.cacheDir : null
     };
   });
 
@@ -434,7 +439,7 @@ function createWindow() {
     minHeight: 700,
     backgroundColor: '#0f1117',
     autoHideMenuBar: true,
-    title: 'FGO 剧情视觉小说客户端 v1.0.1',
+    title: 'FGO 剧情视觉小说客户端 v1.0.2',
     webPreferences: {
       preload: path.join(__dirname, '..', 'preload', 'preload.js'),
       contextIsolation: true,
@@ -446,13 +451,13 @@ function createWindow() {
   mainWindow.loadFile(updater.getRendererEntryPath());
 }
 
-configureSessionDataLocation();
+configureInstallStorage();
 
 app.whenReady().then(async () => {
   const appRootDir = path.resolve(__dirname, '..', '..');
   const dataDir = resolveDataDir();
   const prepared = await prepareResourceDir(dataDir);
-  startupResourceWarning = prepared.warning || '';
+  startupResourceWarning = [storageLayoutWarning, prepared.warning].filter(Boolean).join('；');
   storage = new LocalStorageManager(dataDir, prepared.resourceDir);
   storage.ensureDirsSync();
   if (prepared.persist) {
