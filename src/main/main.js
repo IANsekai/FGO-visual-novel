@@ -2,8 +2,8 @@ const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
 const { Readable } = require('stream');
-const { app, BrowserWindow, ipcMain, protocol, shell } = require('electron');
-const { LocalStorageManager } = require('./storage');
+const { app, BrowserWindow, dialog, ipcMain, protocol, shell } = require('electron');
+const { LocalStorageManager, migrateResourceData } = require('./storage');
 const { ChapterDownloader } = require('./downloader');
 const { GitHubUpdater } = require('./updater');
 
@@ -47,10 +47,131 @@ function resolveDataDir() {
   return path.join(app.getPath('userData'), 'data');
 }
 
+function readStoredResourceDir(dataDir) {
+  try {
+    const raw = fs.readFileSync(path.join(dataDir, 'state', 'settings.json'), 'utf-8');
+    const settings = JSON.parse(raw);
+    if (typeof settings.resourceDir === 'string' && settings.resourceDir.trim()
+      && path.isAbsolute(settings.resourceDir)) {
+      return path.resolve(settings.resourceDir);
+    }
+  } catch (_) {}
+  return null;
+}
+
+function getDefaultResourceDir(dataDir) {
+  if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR) return dataDir;
+  return fs.existsSync('D:\\') ? 'D:\\FGO-VN-Data' : dataDir;
+}
+
+function isSamePath(a, b) {
+  const left = path.resolve(a);
+  const right = path.resolve(b);
+  return process.platform === 'win32'
+    ? left.toLowerCase() === right.toLowerCase()
+    : left === right;
+}
+
+async function prepareResourceDir(dataDir) {
+  const ensureUsableDir = async (dir) => {
+    await fsp.mkdir(dir, { recursive: true });
+    await fsp.access(dir, fs.constants.W_OK);
+  };
+
+  const envDir = process.env.FGO_VN_RESOURCE_DIR;
+  if (envDir && path.isAbsolute(envDir)) {
+    const resolved = path.resolve(envDir);
+    try {
+      await ensureUsableDir(resolved);
+      return { resourceDir: resolved, persist: false, source: 'environment' };
+    } catch (err) {
+      return {
+        resourceDir: dataDir,
+        persist: false,
+        source: 'fallback',
+        warning: `无法使用环境变量指定的资源目录 ${resolved}：${err.message}。`
+      };
+    }
+  }
+
+  const storedDir = readStoredResourceDir(dataDir);
+  if (storedDir) {
+    try {
+      await ensureUsableDir(storedDir);
+      return { resourceDir: storedDir, persist: false, source: 'settings' };
+    } catch (err) {
+      return {
+        resourceDir: dataDir,
+        persist: false,
+        source: 'fallback',
+        warning: `无法访问已设置的资源目录 ${storedDir}：${err.message}。本次临时使用应用数据目录，请连接该磁盘后在资源管理中重新选择。`
+      };
+    }
+  }
+
+  const preferredDir = getDefaultResourceDir(dataDir);
+  if (isSamePath(preferredDir, dataDir)) {
+    if (app.isPackaged && !process.env.PORTABLE_EXECUTABLE_DIR) {
+      return {
+        resourceDir: dataDir,
+        persist: false,
+        source: 'fallback',
+        warning: '未检测到 D 盘，本次离线资源将暂存在应用数据目录。可在资源管理中把你的数据盘设置为资源目录。'
+      };
+    }
+    return { resourceDir: dataDir, persist: false, source: 'same-as-state' };
+  }
+
+  try {
+    const migration = await migrateResourceData(dataDir, preferredDir);
+    if (!migration.migrated) await ensureUsableDir(preferredDir);
+    return {
+      resourceDir: preferredDir,
+      persist: true,
+      source: 'default-d-drive',
+      migration,
+      warning: migration && migration.reason === 'target-not-empty'
+        ? `${preferredDir} 中已有文件，已直接作为资源目录使用；旧目录里的离线资源未自动迁移。`
+        : (migration && migration.cleanupFailed
+          ? '离线资源已迁移，但旧目录中仍有部分文件未能删除，请稍后手动清理。'
+          : '')
+    };
+  } catch (err) {
+    return {
+      resourceDir: dataDir,
+      persist: false,
+      source: 'fallback',
+      warning: `无法迁移离线资源到 ${preferredDir}：${err.message}。本次将临时使用原数据目录，请在资源管理中重新选择位置。`
+    };
+  }
+}
+
+function configureSessionDataLocation() {
+  if (process.platform !== 'win32' || !app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR) return;
+  try {
+    const dataDir = path.join(app.getPath('userData'), 'data');
+    const envDir = process.env.FGO_VN_RESOURCE_DIR;
+    const storedDir = readStoredResourceDir(dataDir);
+    const resourceDir = envDir && path.isAbsolute(envDir)
+      ? path.resolve(envDir)
+      : (storedDir || getDefaultResourceDir(dataDir));
+    if (!resourceDir) return;
+    const root = path.parse(path.resolve(resourceDir)).root;
+    if (!root || /^c:[\\/]/i.test(root)) return;
+    const sessionDir = path.join(root, 'FGO-VN-Cache');
+    fs.mkdirSync(sessionDir, { recursive: true });
+    app.setPath('sessionData', sessionDir);
+  } catch (err) {
+    console.warn('无法重定向浏览器缓存目录，将使用默认位置:', err.message);
+  }
+}
+
 let mainWindow = null;
 let storage = null;
 let downloader = null;
 let updater = null;
+let startupResourceWarning = '';
+let resourceMigrationInProgress = false;
 
 function sendToRenderer(channel, payload) {
   if (mainWindow && !mainWindow.isDestroyed()) {
@@ -149,13 +270,100 @@ function registerIpcHandlers() {
       warCatalog,
       saves,
       readingProgress,
-      batchState: downloader.getBatchState()
+      batchState: downloader.getBatchState(),
+      resourceWarning: startupResourceWarning
     };
   });
 
   ipcMain.handle('storage:openDataDir', async () => {
-    await shell.openPath(storage.dataDir);
-    return storage.dataDir;
+    await shell.openPath(storage.resourceDir);
+    return storage.resourceDir;
+  });
+
+  ipcMain.handle('storage:changeResourceDir', async () => {
+    if (!mainWindow || mainWindow.isDestroyed()) {
+      return { ok: false, error: '主窗口尚未就绪。' };
+    }
+    if (resourceMigrationInProgress) {
+      return { ok: false, error: '已有资源目录迁移任务正在进行，请稍候。' };
+    }
+    if (downloader.isBusy()) {
+      return { ok: false, error: '当前有下载任务正在运行，请等待下载完成或取消后再更改资源目录。' };
+    }
+
+    const picked = await dialog.showOpenDialog(mainWindow, {
+      title: '选择离线资源存储位置',
+      buttonLabel: '选择此文件夹',
+      defaultPath: path.dirname(path.resolve(storage.resourceDir)),
+      properties: ['openDirectory', 'createDirectory']
+    });
+    if (picked.canceled || !picked.filePaths || picked.filePaths.length === 0) {
+      return { cancelled: true };
+    }
+
+    const currentDir = path.resolve(storage.resourceDir);
+    const targetDir = path.resolve(picked.filePaths[0]);
+    if (isSamePath(targetDir, currentDir)) {
+      return { ok: true, unchanged: true, resourceDir: currentDir };
+    }
+
+    try {
+      if (fs.existsSync(targetDir)) {
+        const existing = await fsp.readdir(targetDir);
+        if (existing.length > 0) {
+          const message = '请选择一个空文件夹（或新建文件夹）后再迁移，避免与目标目录中的其他文件混在一起。';
+          await dialog.showMessageBox(mainWindow, {
+            type: 'warning',
+            title: '无法使用该文件夹',
+            message,
+            buttons: ['知道了']
+          });
+          return { ok: false, error: message };
+        }
+      }
+    } catch (err) {
+      return { ok: false, error: `无法读取目标文件夹：${err.message}` };
+    }
+
+    const stats = await storage.getDiskStats();
+    const sizeText = `${(Number(stats.totalBytes || 0) / 1024 / 1024).toFixed(1)} MB`;
+    const confirm = await dialog.showMessageBox(mainWindow, {
+      type: 'question',
+      title: '更改离线资源存储位置',
+      message: `将把离线资源迁移到：\n${targetDir}`,
+      detail: `当前离线资源约 ${sizeText}（${stats.totalFiles || 0} 个文件）。\n只会迁移剧本、图片、动画、章节数据和下载清单；不会移动或删除存档、设置与阅读进度。\n迁移期间请不要关闭客户端。`,
+      buttons: ['取消', '开始迁移'],
+      defaultId: 0,
+      cancelId: 0
+    });
+    if (confirm.response !== 1) return { cancelled: true };
+
+    resourceMigrationInProgress = true;
+    try {
+      const result = await migrateResourceData(currentDir, targetDir, { requireEmptyTarget: true });
+      storage.setResourceDir(targetDir);
+      storage.ensureDirsSync();
+      await storage.updateSettings({ resourceDir: targetDir });
+      startupResourceWarning = '';
+      return {
+        ok: true,
+        resourceDir: targetDir,
+        bytes: result.bytes || 0,
+        files: result.files || 0,
+        cleanupFailed: Boolean(result.cleanupFailed)
+      };
+    } catch (err) {
+      await dialog.showMessageBox(mainWindow, {
+        type: 'error',
+        title: '资源目录更改失败',
+        message: '未能更改离线资源目录，原文件仍然保留。',
+        detail: err.message,
+        buttons: ['知道了']
+      });
+      return { ok: false, error: err.message };
+    } finally {
+      resourceMigrationInProgress = false;
+    }
   });
 
   ipcMain.handle('storage:getSettings', () => storage.getSettings());
@@ -178,11 +386,16 @@ function registerIpcHandlers() {
   ipcMain.handle('progress:updateChapter', (_, warId, patch) => storage.updateChapterProgress(warId, patch));
 
   // 全章节目录与批量下载
-  ipcMain.handle('catalog:syncWars', () => downloader.syncWarCatalog());
+  ipcMain.handle('catalog:syncWars', () => {
+    if (resourceMigrationInProgress) throw new Error('正在迁移离线资源目录，请稍候再同步章节。');
+    return downloader.syncWarCatalog();
+  });
   ipcMain.handle('download:start', (_, warId) => {
+    if (resourceMigrationInProgress) throw new Error('正在迁移离线资源目录，请稍候再下载。');
     return downloader.downloadChapter(warId, (progress) => sendToRenderer('download:progress', progress));
   });
   ipcMain.handle('download:startBatch', (_, warIds, options) => {
+    if (resourceMigrationInProgress) throw new Error('正在迁移离线资源目录，请稍候再下载。');
     return downloader.downloadBatch(
       warIds,
       (progress) => sendToRenderer('download:progress', progress),
@@ -221,7 +434,7 @@ function createWindow() {
     minHeight: 700,
     backgroundColor: '#0f1117',
     autoHideMenuBar: true,
-    title: 'FGO 剧情视觉小说客户端 v2.6.0',
+    title: 'FGO 剧情视觉小说客户端 v2.7.0',
     webPreferences: {
       preload: path.join(__dirname, '..', 'preload', 'preload.js'),
       contextIsolation: true,
@@ -233,11 +446,20 @@ function createWindow() {
   mainWindow.loadFile(updater.getRendererEntryPath());
 }
 
-app.whenReady().then(() => {
+configureSessionDataLocation();
+
+app.whenReady().then(async () => {
   const appRootDir = path.resolve(__dirname, '..', '..');
   const dataDir = resolveDataDir();
-  storage = new LocalStorageManager(dataDir);
+  const prepared = await prepareResourceDir(dataDir);
+  startupResourceWarning = prepared.warning || '';
+  storage = new LocalStorageManager(dataDir, prepared.resourceDir);
   storage.ensureDirsSync();
+  if (prepared.persist) {
+    await storage.updateSettings({ resourceDir: prepared.resourceDir }).catch((err) => {
+      console.warn('保存资源目录设置失败:', err.message);
+    });
+  }
   downloader = new ChapterDownloader(storage);
   updater = new GitHubUpdater(storage, appRootDir);
 
@@ -248,6 +470,12 @@ app.whenReady().then(() => {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+}).catch((err) => {
+  console.error('启动失败:', err);
+  try {
+    dialog.showErrorBox('FGO 剧情视觉小说启动失败', err && err.message ? err.message : String(err));
+  } catch (_) {}
+  app.quit();
 });
 
 app.on('window-all-closed', () => {

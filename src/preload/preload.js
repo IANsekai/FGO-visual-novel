@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('fgoDesktop', {
 
   getStorageInfo: () => ipcRenderer.invoke('storage:getInfo'),
   openDataDir: () => ipcRenderer.invoke('storage:openDataDir'),
+  changeResourceDir: () => ipcRenderer.invoke('storage:changeResourceDir'),
 
   getSettings: () => ipcRenderer.invoke('storage:getSettings'),
   updateSettings: (patch) => ipcRenderer.invoke('storage:updateSettings', patch),

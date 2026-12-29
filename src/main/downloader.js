@@ -106,6 +106,10 @@ class ChapterDownloader {
     return this.activeJobs.has(String(Number(warId)));
   }
 
+  isBusy() {
+    return this.activeJobs.size > 0 || Boolean(this.batchState && this.batchState.active);
+  }
+
   cancel(warId) {
     const key = String(Number(warId));
     const job = this.activeJobs.get(key);

@@ -2,23 +2,201 @@ const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
 
+const RESOURCE_MIGRATION_ENTRIES = ['assets', 'scripts', 'wars', 'catalog', 'manifest.json'];
+
+async function pathExists(target) {
+  try {
+    await fsp.access(target);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function isNestedPath(parent, child) {
+  const rel = path.relative(parent, child);
+  return rel !== '' && rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+}
+
+function comparablePath(target) {
+  const resolved = path.resolve(target);
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+}
+
+async function collectTreeStats(targets) {
+  let bytes = 0;
+  let files = 0;
+  const walk = async (target) => {
+    let st;
+    try {
+      st = await fsp.stat(target);
+    } catch (_) {
+      return;
+    }
+    if (st.isFile()) {
+      bytes += st.size;
+      files += 1;
+      return;
+    }
+    if (!st.isDirectory()) return;
+    let entries = [];
+    try {
+      entries = await fsp.readdir(target, { withFileTypes: true });
+    } catch (_) {
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.name.endsWith('.tmp')) continue;
+      await walk(path.join(target, entry.name));
+    }
+  };
+  for (const target of targets) await walk(target);
+  return { bytes, files };
+}
+
+// 只迁移离线资源，不改动 state/ 里的存档、设置和阅读进度。
+async function migrateResourceData(sourceRoot, targetRoot, options = {}) {
+  const { requireEmptyTarget = false } = options;
+  const source = path.resolve(sourceRoot);
+  const target = path.resolve(targetRoot);
+
+  if (comparablePath(source) === comparablePath(target)) {
+    return { migrated: false, reason: 'same-path', entries: [] };
+  }
+  if (isNestedPath(source, target) || isNestedPath(target, source)) {
+    throw new Error('目标文件夹不能位于当前资源目录内部，也不能包含当前资源目录。');
+  }
+  if (path.dirname(target) === target) {
+    throw new Error('不能直接使用磁盘根目录作为资源目录，请选择其中的空文件夹（如 D:\\FGO-VN-Data）。');
+  }
+
+  const entries = [];
+  for (const name of RESOURCE_MIGRATION_ENTRIES) {
+    if (await pathExists(path.join(source, name))) entries.push(name);
+  }
+  if (entries.length === 0) {
+    return { migrated: false, reason: 'no-source-resources', entries: [] };
+  }
+
+  let targetExists = false;
+  try {
+    const st = await fsp.stat(target);
+    if (!st.isDirectory()) {
+      throw new Error('目标路径不是文件夹。');
+    }
+    targetExists = true;
+  } catch (err) {
+    if (err && err.code !== 'ENOENT') throw err;
+  }
+
+  if (targetExists) {
+    const existing = await fsp.readdir(target);
+    if (existing.length > 0) {
+      if (requireEmptyTarget) {
+        throw new Error('目标文件夹不是空的，请选择一个空文件夹（或新建文件夹）后再迁移。');
+      }
+      return { migrated: false, reason: 'target-not-empty', entries: [] };
+    }
+  }
+
+  const sourceStats = await collectTreeStats(entries.map((name) => path.join(source, name)));
+  const targetParent = path.dirname(target);
+  if (!(await pathExists(targetParent))) {
+    await fsp.mkdir(targetParent, { recursive: true });
+  }
+
+  try {
+    const fsStats = await fsp.statfs(targetParent);
+    const available = Number(fsStats.bavail) * Number(fsStats.bsize);
+    if (Number.isFinite(available) && available > 0 && sourceStats.bytes > available) {
+      throw new Error(`目标磁盘空间不足，至少需要 ${(sourceStats.bytes / 1024 / 1024).toFixed(1)} MB 可用空间。`);
+    }
+  } catch (err) {
+    if (err && err.message && err.message.includes('空间不足')) throw err;
+  }
+
+  const staging = path.join(
+    targetParent,
+    `.${path.basename(target)}.migrating-${process.pid}-${Date.now()}`
+  );
+  await fsp.mkdir(staging, { recursive: true });
+  let targetRemoved = false;
+
+  try {
+    for (const name of entries) {
+      await fsp.cp(path.join(source, name), path.join(staging, name), {
+        recursive: true,
+        force: false,
+        errorOnExist: true,
+        preserveTimestamps: true
+      });
+    }
+
+    const copiedStats = await collectTreeStats(entries.map((name) => path.join(staging, name)));
+    if (copiedStats.bytes !== sourceStats.bytes || copiedStats.files !== sourceStats.files) {
+      throw new Error('迁移校验失败：复制后的文件数量或大小与原资源不一致，已保留原文件。');
+    }
+
+    if (targetExists) {
+      await fsp.rmdir(target);
+      targetRemoved = true;
+    }
+    await fsp.rename(staging, target);
+  } catch (err) {
+    await fsp.rm(staging, { recursive: true, force: true }).catch(() => {});
+    if (targetRemoved) {
+      await fsp.mkdir(target, { recursive: true }).catch(() => {});
+    }
+    throw err;
+  }
+
+  let cleanupFailed = false;
+  for (const name of entries) {
+    try {
+      await fsp.rm(path.join(source, name), { recursive: true, force: true });
+    } catch (_) {
+      cleanupFailed = true;
+    }
+  }
+
+  return {
+    migrated: true,
+    source,
+    target,
+    entries,
+    bytes: sourceStats.bytes,
+    files: sourceStats.files,
+    cleanupFailed
+  };
+}
+
 class LocalStorageManager {
-  constructor(dataDir) {
-    this.dataDir = dataDir;
+  constructor(dataDir, resourceDir = dataDir) {
+    this.dataDir = path.resolve(dataDir);
+    this.resourceDir = path.resolve(resourceDir || dataDir);
+    this._setPaths();
+
+    this._faceOffsetWriteTimer = null;
+    this._faceOffsetsCache = null;
+  }
+
+  _setPaths() {
+    const resourceDir = this.resourceDir;
     this.dirs = {
-      root: dataDir,
-      catalog: path.join(dataDir, 'catalog'),
-      wars: path.join(dataDir, 'wars'),
-      scripts: path.join(dataDir, 'scripts'),
-      assets: path.join(dataDir, 'assets'),
-      back: path.join(dataDir, 'assets', 'Back'),
-      chara: path.join(dataDir, 'assets', 'CharaFigure'),
-      bgm: path.join(dataDir, 'assets', 'Bgm'),
-      state: path.join(dataDir, 'state')
+      catalog: path.join(resourceDir, 'catalog'),
+      wars: path.join(resourceDir, 'wars'),
+      scripts: path.join(resourceDir, 'scripts'),
+      assets: path.join(resourceDir, 'assets'),
+      back: path.join(resourceDir, 'assets', 'Back'),
+      chara: path.join(resourceDir, 'assets', 'CharaFigure'),
+      bgm: path.join(resourceDir, 'assets', 'Bgm'),
+      images: path.join(resourceDir, 'assets', 'Image'),
+      movies: path.join(resourceDir, 'assets', 'Movie'),
+      state: path.join(this.dataDir, 'state')
     };
 
     this.paths = {
-      manifest: path.join(dataDir, 'manifest.json'),
+      manifest: path.join(resourceDir, 'manifest.json'),
       bgmCatalog: path.join(this.dirs.catalog, 'nice_bgm.json'),
       warCatalog: path.join(this.dirs.catalog, 'basic_war.json'),
       settings: path.join(this.dirs.state, 'settings.json'),
@@ -26,9 +204,11 @@ class LocalStorageManager {
       readingProgress: path.join(this.dirs.state, 'reading_progress.json'),
       faceOffsets: path.join(this.dirs.state, 'face_offsets.json')
     };
+  }
 
-    this._faceOffsetWriteTimer = null;
-    this._faceOffsetsCache = null;
+  setResourceDir(resourceDir) {
+    this.resourceDir = path.resolve(resourceDir);
+    this._setPaths();
   }
 
   ensureDirsSync() {
@@ -39,9 +219,12 @@ class LocalStorageManager {
 
   resolveDataPath(relPath) {
     const normalized = String(relPath || '').replace(/^\/+/, '').replace(/\\/g, '/');
-    const full = path.resolve(this.dataDir, normalized);
-    const rootWithSep = this.dataDir.endsWith(path.sep) ? this.dataDir : this.dataDir + path.sep;
-    if (full !== this.dataDir && !full.startsWith(rootWithSep)) {
+    const isResource = normalized === 'manifest.json'
+      || ['assets', 'scripts', 'wars', 'catalog'].some((name) => normalized === name || normalized.startsWith(`${name}/`));
+    const baseDir = isResource ? this.resourceDir : this.dataDir;
+    const full = path.resolve(baseDir, normalized);
+    const rootWithSep = baseDir.endsWith(path.sep) ? baseDir : baseDir + path.sep;
+    if (full !== baseDir && !full.startsWith(rootWithSep)) {
       throw new Error('Invalid data path');
     }
     return full;
@@ -88,14 +271,25 @@ class LocalStorageManager {
       updateBranch: 'main'
     };
     const saved = await this.readJson(this.paths.settings, {});
-    return { ...defaults, ...(saved || {}) };
+    const safeSaved = { ...(saved || {}) };
+    delete safeSaved.resourceDir;
+    return { ...defaults, ...safeSaved, resourceDir: this.resourceDir };
   }
 
   async updateSettings(patch) {
     const current = await this.getSettings();
     const next = { ...current, ...(patch || {}) };
+    if (!patch || patch.resourceDir === undefined) {
+      // 平时保存音量等设置时，不要让本次临时回退目录覆盖用户已配置的资源路径。
+      const rawSaved = await this.readJson(this.paths.settings, {});
+      if (rawSaved && typeof rawSaved.resourceDir === 'string' && rawSaved.resourceDir.trim()) {
+        next.resourceDir = rawSaved.resourceDir;
+      } else {
+        delete next.resourceDir;
+      }
+    }
     await this.writeJsonAtomic(this.paths.settings, next);
-    return next;
+    return { ...next, resourceDir: this.resourceDir };
   }
 
   async getSaves() {
@@ -290,19 +484,24 @@ class LocalStorageManager {
       return { bytes: total, files: count };
     };
 
-    const [wars, scripts, back, chara, bgm] = await Promise.all([
+    const [assets, wars, scripts, back, chara, bgm, images, movies] = await Promise.all([
+      calcDirSize(this.dirs.assets),
       calcDirSize(this.dirs.wars),
       calcDirSize(this.dirs.scripts),
       calcDirSize(this.dirs.back),
       calcDirSize(this.dirs.chara),
-      calcDirSize(this.dirs.bgm)
+      calcDirSize(this.dirs.bgm),
+      calcDirSize(this.dirs.images),
+      calcDirSize(this.dirs.movies)
     ]);
 
     return {
       dataDir: this.dataDir,
-      totalBytes: wars.bytes + scripts.bytes + back.bytes + chara.bytes + bgm.bytes,
-      totalFiles: wars.files + scripts.files + back.files + chara.files + bgm.files,
-      breakdown: { wars, scripts, back, chara, bgm }
+      stateDir: this.dataDir,
+      resourceDir: this.resourceDir,
+      totalBytes: wars.bytes + scripts.bytes + assets.bytes,
+      totalFiles: wars.files + scripts.files + assets.files,
+      breakdown: { wars, scripts, assets, back, chara, bgm, images, movies }
     };
   }
 
@@ -349,4 +548,4 @@ class LocalStorageManager {
   }
 }
 
-module.exports = { LocalStorageManager };
+module.exports = { LocalStorageManager, migrateResourceData, RESOURCE_MIGRATION_ENTRIES };

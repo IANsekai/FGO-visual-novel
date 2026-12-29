@@ -116,6 +116,7 @@ const localIndex = {
   stats: null,
   faceOffsets: {},
   offlineOnly: false,
+  resourceWarning: '',
   warCatalog: [...DEFAULT_MAIN_CHAPTERS],
   saves: { version: 1, autoSave: null, quickSave: null, slots: {} },
   readingProgress: {},
@@ -208,6 +209,7 @@ async function refreshStorageInfo() {
   if (info.saves) localIndex.saves = info.saves;
   if (info.readingProgress) localIndex.readingProgress = info.readingProgress;
   if (info.batchState) localIndex.batchState = info.batchState;
+  localIndex.resourceWarning = info.resourceWarning || '';
   mergeWarCatalog(info.warCatalog);
 
   refreshChapterSelectLabels();
@@ -3005,9 +3007,25 @@ function renderDownloadManager() {
     const chCount = Object.keys(localIndex.manifest.chapters || {}).length;
     const totalCatalog = localIndex.warCatalog.length;
     const mainCount = getMainChapters().length;
+    const breakdown = stats.breakdown || {};
+    const resourceDir = stats.resourceDir || stats.dataDir || '';
     $('dm-disk-stats').textContent =
-      `目录共 ${totalCatalog} 章（主线 ${mainCount}）· 已离线 ${chCount} 章 · 占用 ${formatBytes(stats.totalBytes)}（剧本/文字 ${formatBytes(stats.breakdown.scripts?.bytes || 0)} / 背景 ${formatBytes(stats.breakdown.back.bytes)} / 立绘 ${formatBytes(stats.breakdown.chara.bytes)} / BGM ${formatBytes(stats.breakdown.bgm.bytes)}）`;
-    $('dm-data-path').textContent = `本地数据目录：${stats.dataDir}`;
+      `目录共 ${totalCatalog} 章（主线 ${mainCount}）· 已离线 ${chCount} 章 · 占用 ${formatBytes(stats.totalBytes)}（剧本 ${formatBytes(breakdown.scripts?.bytes || 0)} / 背景 ${formatBytes(breakdown.back?.bytes || 0)} / 立绘 ${formatBytes(breakdown.chara?.bytes || 0)} / 特殊图层 ${formatBytes(breakdown.images?.bytes || 0)} / 动画 ${formatBytes(breakdown.movies?.bytes || 0)} / BGM ${formatBytes(breakdown.bgm?.bytes || 0)}）`;
+    $('dm-data-path').textContent = `离线资源目录：${resourceDir || '--'}`;
+    const noteEl = $('dm-storage-note');
+    if (noteEl) {
+      const onSystemDrive = /^[cC]:[\\/]/.test(resourceDir);
+      const warningText = localIndex.resourceWarning
+        || (onSystemDrive ? '当前离线资源仍在 C 盘，建议点击「更改资源目录…」迁移到其他磁盘。' : '');
+      if (warningText) {
+        noteEl.textContent = `⚠ ${warningText}`;
+        noteEl.classList.add('is-warning');
+        noteEl.classList.remove('is-success');
+      } else {
+        noteEl.textContent = '存档、设置和阅读进度仍保留在应用数据目录；离线资源可以迁移到其他磁盘。';
+        noteEl.classList.remove('is-warning', 'is-success');
+      }
+    }
   }
 
   updateBatchUi();
@@ -3137,6 +3155,14 @@ function renderDownloadManager() {
     note.textContent = `当前分类共 ${filtered.length} 个章节，已展示前 ${maxDisplay} 项，可使用上方搜索框精准过滤。`;
     listEl.appendChild(note);
   }
+}
+
+function setDmStorageNotice(message, tone = 'info') {
+  const note = $('dm-storage-note');
+  if (!note) return;
+  note.textContent = message;
+  note.classList.toggle('is-warning', tone === 'warning');
+  note.classList.toggle('is-success', tone === 'success');
 }
 
 async function triggerChapterDownload(warId) {
@@ -3545,6 +3571,55 @@ $('dm-backdrop').addEventListener('click', (e) => {
 $('btn-sync-catalog').addEventListener('click', syncFullWarCatalog);
 $('btn-dm-refresh').addEventListener('click', () => refreshStorageInfo());
 $('btn-open-datadir').addEventListener('click', () => { if (desktop) desktop.openDataDir(); });
+$('btn-change-resource-dir').addEventListener('click', async () => {
+  if (!desktop || app.isTransitioning) return;
+  if (typeof desktop.changeResourceDir !== 'function') {
+    setDmStorageNotice('更改资源目录需要安装 v2.7.0 或更新版本。', 'warning');
+    setStatus('当前程序不支持更改资源目录。');
+    return;
+  }
+  if (!app.isTitleVisible) {
+    setDmStorageNotice('请先关闭资源管理并返回标题画面，再更改离线资源目录。', 'warning');
+    setStatus('更改资源目录前请先返回标题画面。');
+    return;
+  }
+  const btn = $('btn-change-resource-dir');
+  const oldText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '正在迁移…';
+  setStatus('请在弹窗中选择新的离线资源目录…');
+  try {
+    const result = await desktop.changeResourceDir();
+    if (!result || result.cancelled) return;
+    if (!result.ok) {
+      if (result.error) {
+        setDmStorageNotice(`更改资源目录失败：${result.error}`, 'warning');
+        setStatus(`更改资源目录失败：${result.error}`);
+      }
+      return;
+    }
+    const movedText = result.files
+      ? `已迁移 ${result.files} 个文件（${formatBytes(result.bytes)}）。`
+      : '未发现需要迁移的旧资源。';
+    await refreshStorageInfo();
+    const note = $('dm-storage-note');
+    if (note) {
+      note.textContent = result.cleanupFailed
+        ? `✅ 资源目录已切换，但旧目录中仍残留部分文件，请手动检查：${result.resourceDir}`
+        : `✅ 资源目录已切换到 ${result.resourceDir}。${movedText}`;
+      note.classList.toggle('is-warning', Boolean(result.cleanupFailed));
+      note.classList.toggle('is-success', !result.cleanupFailed);
+    }
+    setStatus(`离线资源目录已切换：${result.resourceDir}`);
+  } catch (err) {
+    const message = describeSaveError(err);
+    setDmStorageNotice(`更改资源目录失败：${message}`, 'warning');
+    setStatus(`更改资源目录失败：${message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = oldText;
+  }
+});
 $('btn-offline-only').addEventListener('click', () => {
   localIndex.offlineOnly = !localIndex.offlineOnly;
   syncOfflineOnlyBtn();
@@ -3803,11 +3878,11 @@ function shortSha(sha) {
 
 function formatBuildVersion(version, sha) {
   const short = shortSha(sha);
-  return `v${version || '2.6.0'}${short ? ` (${short})` : ''}`;
+  return `v${version || '2.7.0'}${short ? ` (${short})` : ''}`;
 }
 
 function applyVersionInfo(cfg) {
-  const version = (cfg && cfg.currentVersion) || '2.6.0';
+  const version = (cfg && cfg.currentVersion) || '2.7.0';
   const sha = cfg && (cfg.currentSha || cfg.installedSha || cfg.bundledSha);
   const label = formatBuildVersion(version, sha);
   const footer = $('title-version');
