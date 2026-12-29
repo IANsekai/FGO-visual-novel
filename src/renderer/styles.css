@@ -461,6 +461,17 @@ pre.ast-dump { font-size: 12px; color: #c7d4ee; white-space: pre-wrap; word-brea
 .tab-btn.active { background: #1c2e4d; border-color: var(--accent); color: #fff; }
 
 /* 离线下载管理器 */
+.dm-resource-tip {
+  margin-bottom: 12px;
+  padding: 10px 13px;
+  border: 1px solid #3b5b86;
+  border-radius: 8px;
+  background: #101d31;
+  color: #c7dcff;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.dm-resource-tip strong { color: #f6d57a; }
 .dm-summary {
   background: #10141e;
   border: 1px solid var(--border);
@@ -885,9 +896,9 @@ pre.ast-dump { font-size: 12px; color: #c7d4ee; white-space: pre-wrap; word-brea
 .title-menu {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   width: min(460px, 100%);
-  margin-top: clamp(28px, 4.8vh, 50px);
+  margin-top: clamp(22px, 3.6vh, 40px);
 }
 .title-menu-btn {
   position: relative;
@@ -895,8 +906,8 @@ pre.ast-dump { font-size: 12px; color: #c7d4ee; white-space: pre-wrap; word-brea
   align-items: center;
   gap: 18px;
   width: 100%;
-  min-height: 66px;
-  padding: 11px 21px 11px 18px;
+  min-height: 60px;
+  padding: 9px 20px 9px 18px;
   color: #edf5ff;
   text-align: left;
   background: linear-gradient(90deg, rgba(18, 36, 64, 0.92) 0%, rgba(10, 23, 44, 0.78) 68%, rgba(8, 18, 35, 0.42) 100%);
@@ -946,7 +957,7 @@ pre.ast-dump { font-size: 12px; color: #c7d4ee; white-space: pre-wrap; word-brea
 .title-menu-text { display: flex; flex: 1; flex-direction: column; gap: 2px; }
 .title-menu-text strong {
   color: #f4f8ff;
-  font-size: 21px;
+  font-size: 20px;
   font-weight: 600;
   letter-spacing: 0.16em;
   line-height: 1.2;
@@ -1025,15 +1036,15 @@ pre.ast-dump { font-size: 12px; color: #c7d4ee; white-space: pre-wrap; word-brea
   .title-logo { font-size: clamp(42px, 8vw, 64px); }
 }
 @media (max-height: 780px) {
-  .title-kicker { margin-bottom: 12px; }
-  .title-cn-row { margin-top: 12px; }
-  .title-tagline { margin-top: 11px; }
-  .title-menu { gap: 8px; margin-top: 20px; }
-  .title-menu-btn { min-height: 52px; padding: 7px 18px; }
-  .title-menu-text strong { font-size: 19px; }
+  .title-kicker { margin-bottom: 10px; }
+  .title-cn-row { margin-top: 10px; }
+  .title-tagline { margin-top: 8px; }
+  .title-menu { gap: 6px; margin-top: 14px; }
+  .title-menu-btn { min-height: 46px; padding: 6px 16px; }
+  .title-menu-text strong { font-size: 17px; }
   .title-menu-text small { font-size: 9px; }
-  .title-menu-arrow { font-size: 26px; }
-  .title-hint { margin-top: 12px; }
+  .title-menu-arrow { font-size: 22px; }
+  .title-hint { margin-top: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .title-screen, .title-stars, .title-planet-aura, .title-planet-ring { animation: none; }

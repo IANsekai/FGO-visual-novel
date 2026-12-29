@@ -2470,7 +2470,7 @@ function renderDownloadManager() {
     const totalCatalog = localIndex.warCatalog.length;
     const mainCount = getMainChapters().length;
     $('dm-disk-stats').textContent =
-      `目录共 ${totalCatalog} 章（主线 ${mainCount}）· 已离线 ${chCount} 章 · 占用 ${formatBytes(stats.totalBytes)}（背景 ${formatBytes(stats.breakdown.back.bytes)} / 立绘 ${formatBytes(stats.breakdown.chara.bytes)} / BGM ${formatBytes(stats.breakdown.bgm.bytes)}）`;
+      `目录共 ${totalCatalog} 章（主线 ${mainCount}）· 已离线 ${chCount} 章 · 占用 ${formatBytes(stats.totalBytes)}（剧本/文字 ${formatBytes(stats.breakdown.scripts?.bytes || 0)} / 背景 ${formatBytes(stats.breakdown.back.bytes)} / 立绘 ${formatBytes(stats.breakdown.chara.bytes)} / BGM ${formatBytes(stats.breakdown.bgm.bytes)}）`;
     $('dm-data-path').textContent = `本地数据目录：${stats.dataDir}`;
   }
 
@@ -2533,6 +2533,15 @@ function renderDownloadManager() {
     playBtn.addEventListener('click', () => {
       $('dm-backdrop').style.display = 'none';
       const rp = localIndex.readingProgress[String(ch.id)];
+      if (app.isTitleVisible) {
+        startGameFromTitle(
+          ch.id,
+          rp ? (rp.lastQuestIdx || 0) : 0,
+          rp ? (rp.lastStepPtr || 0) : 0,
+          `已进入：${ch.longName || ch.name || `war ${ch.id}`}`
+        );
+        return;
+      }
       loadWar(ch.id, {
         startQuestIdx: rp ? (rp.lastQuestIdx || 0) : 0,
         startStepPtr: rp ? (rp.lastStepPtr || 0) : 0
@@ -2774,6 +2783,7 @@ function refreshTitleScreen() {
   $('btn-title-continue').disabled = titleBusy || !autoSave;
   $('btn-title-saves').disabled = titleBusy;
   $('btn-title-chapters').disabled = titleBusy;
+  $('btn-title-resources').disabled = titleBusy;
   $('btn-title-update').disabled = titleBusy;
   hint.classList.toggle('is-loading', titleBusy);
   hint.classList.toggle('is-error', titleNoticeTone === 'error');
@@ -2968,6 +2978,7 @@ $('btn-title-new').addEventListener('click', startNewGame);
 $('btn-title-continue').addEventListener('click', continueFromAutoSave);
 $('btn-title-saves').addEventListener('click', () => openSavesModal('slots', true));
 $('btn-title-chapters').addEventListener('click', openChapterPicker);
+$('btn-title-resources').addEventListener('click', openDownloadManager);
 $('btn-title-update').addEventListener('click', async () => {
   await openUpdaterModal();
   await runCheckUpdate(false);
@@ -3088,6 +3099,7 @@ window.addEventListener('keydown', (e) => {
   // 标题画面只保留菜单和存档弹窗的键盘操作，避免空格/回车/快捷键误触剧情。
   if (app.isTitleVisible) {
     if (e.code === 'Escape') {
+      $('dm-backdrop').style.display = 'none';
       $('modal-backdrop').style.display = 'none';
       $('saves-backdrop').style.display = 'none';
       $('updater-backdrop').style.display = 'none';
@@ -3248,11 +3260,11 @@ function shortSha(sha) {
 
 function formatBuildVersion(version, sha) {
   const short = shortSha(sha);
-  return `v${version || '2.4.0'}${short ? ` (${short})` : ''}`;
+  return `v${version || '2.5.0'}${short ? ` (${short})` : ''}`;
 }
 
 function applyVersionInfo(cfg) {
-  const version = (cfg && cfg.currentVersion) || '2.4.0';
+  const version = (cfg && cfg.currentVersion) || '2.5.0';
   const sha = cfg && (cfg.currentSha || cfg.installedSha || cfg.bundledSha);
   const label = formatBuildVersion(version, sha);
   const footer = $('title-version');
