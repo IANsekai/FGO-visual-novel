@@ -6,7 +6,49 @@
   <title>FGO 剧情视觉小说客户端 v2.1</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
-<body>
+<body class="title-mode">
+
+<section id="title-screen" class="title-screen" aria-label="游戏标题画面">
+  <div class="title-scene" aria-hidden="true">
+    <div class="title-stars"></div>
+    <div class="title-planet">
+      <span class="title-planet-aura"></span>
+      <span class="title-planet-surface"></span>
+      <span class="title-planet-ring title-planet-ring-a"></span>
+      <span class="title-planet-ring title-planet-ring-b"></span>
+      <span class="title-planet-ring title-planet-ring-c"></span>
+    </div>
+    <div class="title-horizon"></div>
+  </div>
+
+  <div class="title-copy">
+    <div class="title-kicker"><span>CHALDEA</span><i></i><span>OBSERVATION LOG</span></div>
+    <h1 class="title-logo" aria-label="Fate/Grand Order">
+      <span class="title-fate">Fate</span><span class="title-slash">/</span><span class="title-grand">Grand Order</span>
+    </h1>
+    <div class="title-cn-row"><span></span><strong>剧情视觉小说</strong><span></span></div>
+    <p class="title-tagline">全章节离线阅读 · 表情差分 · 原声 BGM</p>
+
+    <nav class="title-menu" aria-label="游戏主菜单">
+      <button id="btn-title-new" class="title-menu-btn title-menu-btn-primary" type="button">
+        <span class="title-menu-index">01</span>
+        <span class="title-menu-text"><strong>新游戏</strong><small>NEW GAME</small></span>
+        <span class="title-menu-arrow" aria-hidden="true">›</span>
+      </button>
+      <button id="btn-title-load" class="title-menu-btn" type="button">
+        <span class="title-menu-index">02</span>
+        <span class="title-menu-text"><strong>读取存档</strong><small>LOAD GAME</small></span>
+        <span class="title-menu-arrow" aria-hidden="true">›</span>
+      </button>
+    </nav>
+    <div id="title-hint" class="title-hint" aria-live="polite"></div>
+  </div>
+
+  <div class="title-footer" aria-hidden="true">
+    <span>FATE/GRAND ORDER — VISUAL NOVEL CLIENT</span>
+    <span>v2.1.0 · WINDOWS DESKTOP</span>
+  </div>
+</section>
 
 <header>
   <h1>FGO 视觉小说 v2.1</h1>
@@ -83,6 +125,7 @@
       <button id="btn-backlog">历史记录</button>
       <button id="btn-face-inspect">在场表情</button>
       <button id="btn-ast">AST</button>
+      <button id="btn-back-title" title="保存当前进度并返回标题画面">🏠 标题</button>
       <span class="progress-info" id="progress-info">0 / 0</span>
     </div>
   </section>
@@ -103,7 +146,7 @@
 <div class="modal-backdrop" id="saves-backdrop">
   <div class="modal">
     <div class="modal-header">
-      <strong>💾 存档管理与阅读进度</strong>
+      <strong id="saves-modal-title">💾 存档管理与阅读进度</strong>
       <div style="display:flex;gap:8px;align-items:center;">
         <button id="btn-saves-tab-slots" class="tab-btn active">存档槽位 (12)</button>
         <button id="btn-saves-tab-progress" class="tab-btn">📊 章节阅读进度</button>
@@ -112,7 +155,7 @@
     </div>
     <div class="modal-body">
       <div id="saves-view-slots">
-        <div class="save-note-row">
+        <div class="save-note-row" id="save-note-row">
           <input id="save-note-input" type="text" placeholder="可选：给本次存档加个备注（如：卡美洛高文战前、妖精国第10节）" style="flex:1;" />
         </div>
         <div id="saves-special-grid" class="save-top-grid"></div>

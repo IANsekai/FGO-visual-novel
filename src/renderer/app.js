@@ -1038,7 +1038,9 @@ const app = {
   completedQuestIds: new Set(),
   sessionBacklog: [],
   lastRenderedState: null,
-  renderToken: 0
+  renderToken: 0,
+  isTitleVisible: true,
+  saveModalLoadOnly: false
 };
 
 let pendingSettingsPatch = {};
@@ -1132,7 +1134,11 @@ async function performQuickLoad() {
 
 async function loadFromSaveRecord(record, toastMsg = null) {
   if (!record || !record.warId) return;
+  const fromTitle = app.isTitleVisible;
   $('saves-backdrop').style.display = 'none';
+  if (fromTitle) setTitleBusy(true, '正在读取存档…');
+
+  let loadOk = true;
   if (Number(record.warId) === Number(app.warId) && app.quests.length > 0) {
     await loadQuest(record.questIdx || 0, {
       startStep: record.stepPtr || 0,
@@ -1140,11 +1146,19 @@ async function loadFromSaveRecord(record, toastMsg = null) {
       showSectionCard: record.stepPtr === 0
     });
   } else {
-    await loadWar(record.warId, {
+    loadOk = await loadWar(record.warId, {
       startQuestIdx: record.questIdx || 0,
       startStepPtr: record.stepPtr || 0,
       keepAuto: false
     });
+  }
+
+  if (fromTitle) {
+    if (loadOk) hideTitleScreen();
+    else {
+      setTitleBusy(false, '读取存档失败，请检查网络或章节离线资源。', 'error');
+      return;
+    }
   }
   if (toastMsg) showStageToast(toastMsg);
 }
@@ -1226,10 +1240,12 @@ async function loadWar(warId, options = {}) {
       $('speaker-name').textContent = '提示';
       $('dialogue-text').textContent = '该章节不含主线剧情关卡，请在顶部切换其他章节。';
     }
+    return true;
   } catch (err) {
     app.isTransitioning = false;
     setStatus(`加载失败: ${err.message}`);
     $('quest-list').innerHTML = `<div style="padding:12px;color:#ff8080;font-size:13px;line-height:1.6;">${escapeHtml(err.message)}</div>`;
+    return false;
   }
 }
 
@@ -2081,7 +2097,7 @@ function toggleFaceCompositing() {
 // ==========================================
 // 存档 / 读档 & 章节阅读进度面板
 // ==========================================
-async function openSavesModal(tab = 'slots') {
+async function openSavesModal(tab = 'slots', loadOnly = false) {
   if (desktop) {
     const [saves, prog] = await Promise.all([
       desktop.getSaves(),
@@ -2090,8 +2106,12 @@ async function openSavesModal(tab = 'slots') {
     localIndex.saves = saves;
     localIndex.readingProgress = prog;
   }
+  app.saveModalLoadOnly = Boolean(loadOnly);
+  $('saves-modal-title').textContent = loadOnly ? '读取存档' : '💾 存档管理与阅读进度';
+  $('save-note-row').style.display = loadOnly ? 'none' : 'flex';
+  $('btn-saves-tab-progress').style.display = loadOnly ? 'none' : '';
   $('saves-backdrop').style.display = 'flex';
-  switchSavesTab(tab);
+  switchSavesTab(loadOnly ? 'slots' : tab);
 }
 
 function switchSavesTab(tab) {
@@ -2137,7 +2157,7 @@ function createSaveCardElement({ slotKey, badgeText, record, isSpecial = false, 
 
   const actions = card.querySelector('.save-actions');
 
-  if (allowSave) {
+  if (allowSave && !app.saveModalLoadOnly) {
     const btnSave = document.createElement('button');
     btnSave.className = record ? '' : 'primary';
     btnSave.textContent = record ? '覆盖保存' : '保存到此';
@@ -2162,7 +2182,7 @@ function createSaveCardElement({ slotKey, badgeText, record, isSpecial = false, 
     });
     actions.appendChild(btnLoad);
 
-    if (slotKey !== 'auto') {
+    if (slotKey !== 'auto' && !app.saveModalLoadOnly) {
       const btnNote = document.createElement('button');
       btnNote.textContent = '改备注';
       btnNote.addEventListener('click', async () => {
@@ -2602,6 +2622,123 @@ function showAst() {
 }
 
 // ==========================================
+// FGO 风格标题画面
+// ==========================================
+let titleBusy = false;
+let titleNotice = '';
+let titleNoticeTone = 'info';
+
+function getStoredSaveRecords() {
+  const saves = localIndex.saves || {};
+  return [saves.autoSave, saves.quickSave, ...Object.values(saves.slots || {})].filter(Boolean);
+}
+
+function hasAnySave() {
+  return getStoredSaveRecords().some((record) => record && record.warId);
+}
+
+function getLatestSaveRecord() {
+  return getStoredSaveRecords()
+    .filter((record) => record && record.warId)
+    .sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')))[0] || null;
+}
+
+function setGameUiInert(inert) {
+  const header = document.querySelector('header');
+  const main = document.querySelector('main');
+  if (header) header.inert = inert;
+  if (main) main.inert = inert;
+}
+
+function refreshTitleScreen() {
+  const hint = $('title-hint');
+  if (!hint) return;
+  const anySave = hasAnySave();
+  $('btn-title-new').disabled = titleBusy;
+  $('btn-title-load').disabled = titleBusy || !anySave;
+  hint.classList.toggle('is-loading', titleBusy);
+  hint.classList.toggle('is-error', titleNoticeTone === 'error');
+
+  if (titleNotice) {
+    hint.textContent = titleNotice;
+  } else if (!anySave) {
+    hint.textContent = '未检测到存档，请从“新游戏”开始故事。';
+  } else {
+    const latest = getLatestSaveRecord();
+    hint.textContent = latest && latest.questName
+      ? `检测到存档：${latest.questName} · 第 ${(latest.questIdx || 0) + 1} 节`
+      : '请选择“新游戏”或“读取存档”。';
+  }
+}
+
+function setTitleBusy(busy, notice = '', tone = 'info') {
+  titleBusy = Boolean(busy);
+  titleNotice = notice || '';
+  titleNoticeTone = tone;
+  refreshTitleScreen();
+}
+
+function showTitleScreen() {
+  stopAuto();
+  bgmManager.syncState(null);
+  titleBusy = false;
+  titleNotice = '';
+  titleNoticeTone = 'info';
+  app.isTitleVisible = true;
+  $('title-screen').classList.remove('is-hidden');
+  document.body.classList.add('title-mode');
+  setGameUiInert(true);
+  refreshTitleScreen();
+  setStatus('标题画面');
+}
+
+function hideTitleScreen() {
+  app.isTitleVisible = false;
+  titleBusy = false;
+  titleNotice = '';
+  titleNoticeTone = 'info';
+  $('title-screen').classList.add('is-hidden');
+  document.body.classList.remove('title-mode');
+  setGameUiInert(false);
+}
+
+async function startNewGame() {
+  if (app.isTransitioning || !app.isTitleVisible) return;
+  bgmManager.unlockOnGesture();
+  setTitleBusy(true, '正在载入序章…');
+  app.quests = [];
+  app.currentQuestIdx = -1;
+  app.ast = [];
+  app.stopIndices = [];
+  app.stepPtr = -1;
+  app.sessionBacklog = [];
+  app.lastRenderedState = null;
+
+  const ok = await loadWar(100, { startQuestIdx: 0, startStepPtr: 0, keepAuto: false });
+  if (ok && app.currentQuestIdx >= 0) {
+    hideTitleScreen();
+    setStatus('新游戏已开始');
+  } else {
+    setTitleBusy(false, '无法加载序章。请检查网络，或确认已下载“序章：燃烧污染都市 冬木”。', 'error');
+  }
+}
+
+async function returnToTitle() {
+  if (app.isTransitioning) return;
+  stopAuto();
+  if (autoSaveTimer) {
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = null;
+  }
+  if (desktop && app.currentQuestIdx >= 0 && app.stepPtr >= 0) {
+    try {
+      localIndex.saves = await desktop.saveSlot('auto', buildCurrentSaveRecord());
+    } catch (_) {}
+  }
+  showTitleScreen();
+}
+
+// ==========================================
 // 事件绑定
 // ==========================================
 $('btn-load-war').addEventListener('click', () => {
@@ -2620,6 +2757,11 @@ $('master-name').addEventListener('change', (e) => {
 });
 
 // 存档弹窗事件
+$('btn-title-new').addEventListener('click', startNewGame);
+$('btn-title-load').addEventListener('click', () => {
+  if (hasAnySave()) openSavesModal('slots', true);
+});
+$('btn-back-title').addEventListener('click', returnToTitle);
 $('btn-open-saves').addEventListener('click', () => openSavesModal('slots'));
 $('btn-close-saves').addEventListener('click', () => { $('saves-backdrop').style.display = 'none'; });
 $('saves-backdrop').addEventListener('click', (e) => {
@@ -2731,6 +2873,14 @@ $('modal-backdrop').addEventListener('click', (e) => {
 
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+
+  // 标题画面只保留菜单和存档弹窗的键盘操作，避免空格/回车/快捷键误触剧情。
+  if (app.isTitleVisible) {
+    if (e.code === 'Escape') {
+      $('saves-backdrop').style.display = 'none';
+    }
+    return;
+  }
 
   if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
     e.preventDefault();
@@ -2865,20 +3015,8 @@ async function bootstrap() {
     }).catch(() => {});
   }
 
-  // 优先从自动存档恢复上次阅读位置
-  const autoSave = localIndex.saves && localIndex.saves.autoSave;
-  const startWar = autoSave ? autoSave.warId : (settings.warId || 101);
-  const startQuest = autoSave ? (autoSave.questIdx || 0) : (settings.questIdx || 0);
-  const startStep = autoSave ? (autoSave.stepPtr || 0) : (settings.stepPtr || 0);
-
-  await loadWar(startWar, {
-    startQuestIdx: startQuest,
-    startStepPtr: startStep
-  });
-
-  if (autoSave && (startQuest > 0 || startStep > 0)) {
-    showStageToast(`🔄 已恢复上次进度：${autoSave.questName || ''} (${startStep + 1}/${autoSave.totalSteps || '?'})`);
-  }
+  // 先停留在标题画面；由玩家选择新游戏或读取存档后再进入剧情。
+  showTitleScreen();
 }
 
 // ==========================================
