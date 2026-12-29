@@ -37,6 +37,14 @@ const DEFAULT_MAIN_CHAPTERS = [
 
 const MANUAL_SLOT_COUNT = 12;
 
+// 有些章节目录项只是入口/解锁节点，本身没有作战点或关卡。
+// war 406「终章_序」就是这种节点：可玩关卡 4000600 实际位于 war 401（Ordeal Call）。
+// 阅读时 loadWar() 会按 parentWarId 自动跳转；这里供给下载/统计界面做别名，
+// 避免把入口节点当成独立章节重复下载。
+const CATALOG_CHAPTER_ALIASES = new Map([
+  [406, { parentWarId: 401, questId: 4000600 }]
+]);
+
 const $ = (id) => document.getElementById(id);
 
 let toastTimer = null;
@@ -126,6 +134,22 @@ const localIndex = {
   dmSearch: '',
   selectedWarIds: new Set()
 };
+
+function getChapterAlias(warId) {
+  return CATALOG_CHAPTER_ALIASES.get(Number(warId)) || null;
+}
+
+function getChapterStorageWarId(warId) {
+  const alias = getChapterAlias(warId);
+  return alias ? alias.parentWarId : Number(warId);
+}
+
+function getChapterProgress(warId) {
+  const direct = localIndex.readingProgress[String(Number(warId))];
+  if (direct) return direct;
+  const alias = getChapterAlias(warId);
+  return alias ? localIndex.readingProgress[String(alias.parentWarId)] || null : null;
+}
 
 function mergeWarCatalog(remoteList) {
   const byId = new Map();
@@ -269,7 +293,10 @@ function buildReaderAssetUrls() {
 }
 
 function isChapterDownloaded(warId) {
-  return Boolean(localIndex.manifest && localIndex.manifest.chapters && localIndex.manifest.chapters[String(Number(warId))]);
+  const chapters = (localIndex.manifest && localIndex.manifest.chapters) || {};
+  if (chapters[String(Number(warId))]) return true;
+  const alias = getChapterAlias(warId);
+  return alias ? Boolean(chapters[String(alias.parentWarId)]) : false;
 }
 
 async function refreshStorageInfo() {
@@ -1424,11 +1451,13 @@ function mapLegacyQuestIndex(quests, legacyIdx) {
 }
 
 function getResumeStartInfo(warId, progress = null) {
-  const rp = progress || (localIndex.readingProgress && localIndex.readingProgress[String(warId)]);
+  const rp = progress || getChapterProgress(warId);
   if (!rp) return { startQuestIdx: 0, startStepPtr: 0 };
   const autoSave = localIndex.saves && localIndex.saves.autoSave;
-  const readerResume = autoSave
-    && Number(autoSave.warId) === Number(warId)
+  const storageWarId = getChapterStorageWarId(warId);
+  const autoSaveMatches = Boolean(autoSave)
+    && (Number(autoSave.warId) === Number(warId) || Number(autoSave.warId) === storageWarId);
+  const readerResume = autoSaveMatches
     && autoSave.engineState
     ? autoSave.engineState
     : undefined;
@@ -1440,7 +1469,7 @@ function getResumeStartInfo(warId, progress = null) {
       readerResume
     };
   }
-  if (autoSave && Number(autoSave.warId) === Number(warId)
+  if (autoSaveMatches
     && autoSave.questId !== undefined && autoSave.questId !== null) {
     return {
       startQuestId: autoSave.questId,
@@ -1679,7 +1708,8 @@ async function loadWar(warId, options = {}) {
     legacyStartIndex = false,
     startStepPtr = 0,
     keepAuto = false,
-    readerResume = null
+    readerResume = null,
+    redirectDepth = 0
   } = options;
   if (app.moviePlayer && app.moviePlayer.isActive()) app.moviePlayer.stop();
   if (!keepAuto) stopAuto();
@@ -1725,6 +1755,29 @@ async function loadWar(warId, options = {}) {
     // Atlas 的 spots 只是地图节点顺序；正式阅读顺序由 quest.priority 决定，
     // 优先级从高到低才是游戏中的剧情推进顺序。标题还需清理 [dl] 等脚本标记。
     const mainQuests = buildWarQuestCatalog(war);
+
+    // 有些主线目录项（例如 war 406「终章_序」）只是解锁条件节点，
+    // 本身没有地图节点或关卡；真正的关卡挂在 parentWarId 指向的章节里。
+    // 直接按空章节处理会让用户以为剧情无法加载，这里自动定位到父章节的目标关卡。
+    if (mainQuests.length === 0 && redirectDepth < 3) {
+      const parentWarId = Number(war.parentWarId) || 0;
+      if (parentWarId > 0 && parentWarId !== app.warId) {
+        const targetQuestId = Number(war.lastQuestId) || null;
+        setStatus(`war/${app.warId} 是章节入口节点，正在定位到 war/${parentWarId}${targetQuestId ? ` 的关卡 ${targetQuestId}` : ''} ...`);
+        const redirected = await loadWar(parentWarId, {
+          ...options,
+          startQuestId: options.startQuestId || targetQuestId || null,
+          legacyStartIndex: false,
+          redirectDepth: redirectDepth + 1
+        });
+        if (redirected) {
+          const entryName = String(war.name || war.longName || `war ${app.warId}`).replace(/\n/g, ' ').trim();
+          showStageToast(`「${entryName}」是章节入口，已自动定位到 war/${parentWarId} 中的对应剧情`);
+        }
+        return redirected;
+      }
+    }
+
     app.quests = mainQuests;
     app.currentQuestIdx = -1;
 
@@ -3598,7 +3651,15 @@ function renderDownloadManager() {
   const sliced = filtered.slice(0, maxDisplay);
 
   sliced.forEach((ch) => {
-    const entry = localIndex.manifest.chapters[String(ch.id)];
+    const alias = getChapterAlias(ch.id);
+    const entry = localIndex.manifest.chapters[String(ch.id)]
+      || (alias ? localIndex.manifest.chapters[String(alias.parentWarId)] : null);
+    const aliasParent = alias
+      ? localIndex.warCatalog.find((item) => Number(item.id) === alias.parentWarId)
+      : null;
+    const aliasParentLabel = alias
+      ? `${aliasParent ? (aliasParent.longName || aliasParent.name || `war ${alias.parentWarId}`) : `war ${alias.parentWarId}`}（war ${alias.parentWarId}）`
+      : '';
     const prog = localIndex.downloadProgress.get(ch.id);
     const isRunning = prog && (prog.phase === 'metadata' || prog.phase === 'scripts' || prog.phase === 'assets');
     const isQueued = localIndex.batchState.active && localIndex.batchState.queue.includes(ch.id);
@@ -3606,16 +3667,18 @@ function renderDownloadManager() {
     const card = document.createElement('div');
     card.className = `dm-card ${entry ? 'downloaded' : ''}`;
 
-    const chProg = localIndex.readingProgress[String(ch.id)];
+    const chProg = getChapterProgress(ch.id);
     const readTag = chProg && (chProg.totalSections || chProg.totalQuests)
       ? ` · 已读 ${chProg.completedSections !== undefined && chProg.completedSections !== null
         ? chProg.completedSections
         : (chProg.completedQuestIds ? chProg.completedQuestIds.length : 0)}/${chProg.totalSections || chProg.totalQuests} 节`
       : '';
 
-    const metaText = entry
-      ? `✅ 已离线 · ${entry.questCount} 节 / ${entry.scriptCount} 剧本 · 背景 ${entry.counts?.backs ?? 0} · 立绘 ${entry.counts?.charas ?? 0} · 特殊图层 ${entry.counts?.images ?? 0} · 动画 ${entry.counts?.movies ?? 0} · BGM ${entry.counts?.bgms ?? 0}${readTag}`
-      : (isQueued ? '🕒 已加入批量下载队列，等待下载…' : `未下载到本地${ch.age ? ` · ${ch.age}` : ''}${readTag}`);
+    const metaText = alias
+      ? `↪ 入口节点 · 实际剧情在 ${aliasParentLabel}${entry ? '（已随父章节离线）' : '（父章节尚未离线）'}${readTag}`
+      : (entry
+        ? `✅ 已离线 · ${entry.questCount} 节 / ${entry.scriptCount} 剧本 · 背景 ${entry.counts?.backs ?? 0} · 立绘 ${entry.counts?.charas ?? 0} · 特殊图层 ${entry.counts?.images ?? 0} · 动画 ${entry.counts?.movies ?? 0} · BGM ${entry.counts?.bgms ?? 0}${readTag}`
+        : (isQueued ? '🕒 已加入批量下载队列，等待下载…' : `未下载到本地${ch.age ? ` · ${ch.age}` : ''}${readTag}`));
 
     card.innerHTML = `
       <div class="dm-card-top">
@@ -3631,6 +3694,11 @@ function renderDownloadManager() {
     `;
 
     const checkbox = card.querySelector('input[type="checkbox"]');
+    if (alias) {
+      checkbox.checked = false;
+      checkbox.disabled = true;
+      checkbox.title = `该入口节点随父章节 war ${alias.parentWarId} 一起下载`;
+    }
     checkbox.addEventListener('change', () => {
       if (checkbox.checked) localIndex.selectedWarIds.add(ch.id);
       else localIndex.selectedWarIds.delete(ch.id);
@@ -3659,7 +3727,16 @@ function renderDownloadManager() {
     });
     actions.appendChild(playBtn);
 
-    if (isRunning) {
+    if (alias) {
+      if (!entry) {
+        const ownerBtn = document.createElement('button');
+        ownerBtn.className = 'primary';
+        ownerBtn.textContent = `下载所属章节 war ${alias.parentWarId}`;
+        ownerBtn.disabled = Boolean(localIndex.batchState.active);
+        ownerBtn.addEventListener('click', () => triggerChapterDownload(alias.parentWarId));
+        actions.appendChild(ownerBtn);
+      }
+    } else if (isRunning) {
       const cancelBtn = document.createElement('button');
       cancelBtn.className = 'danger';
       cancelBtn.textContent = '取消';
@@ -3726,25 +3803,28 @@ async function triggerChapterDownload(warId) {
   if (!desktop) return;
   const id = Number(warId);
   if (!id) return;
-  localIndex.downloadProgress.set(id, { warId: id, phase: 'metadata', message: '准备开始下载…', percent: 1 });
+  const targetId = getChapterStorageWarId(id);
+  localIndex.downloadProgress.set(targetId, { warId: targetId, phase: 'metadata', message: '准备开始下载…', percent: 1 });
   renderDownloadManager();
   try {
-    await desktop.startDownload(id);
+    await desktop.startDownload(targetId);
     await refreshStorageInfo();
     await bgmManager.loadCatalog();
     spriteManager.clearCache();
-    if (app.warId === id) setSourceBadge(isChapterDownloaded(id));
+    if (app.warId === targetId || app.warId === id) setSourceBadge(isChapterDownloaded(id));
   } catch (err) {
-    localIndex.downloadProgress.set(id, { warId: id, phase: 'error', message: `下载失败：${err.message}`, percent: 0 });
+    localIndex.downloadProgress.set(targetId, { warId: targetId, phase: 'error', message: `下载失败：${err.message}`, percent: 0 });
     renderDownloadManager();
   }
 }
 
 async function triggerBatchDownload(warIds) {
   if (!desktop || !warIds || warIds.length === 0) return;
+  const ids = [...new Set(warIds.map((id) => getChapterStorageWarId(id)).filter((id) => Number.isFinite(id) && id > 0))];
+  if (ids.length === 0) return;
   try {
-    setStatus(`正在启动批量下载队列（共 ${warIds.length} 章）…`);
-    const summary = await desktop.startBatchDownload(warIds, { skipDownloaded: true });
+    setStatus(`正在启动批量下载队列（共 ${ids.length} 章）…`);
+    const summary = await desktop.startBatchDownload(ids, { skipDownloaded: true });
     localIndex.selectedWarIds.clear();
     await refreshStorageInfo();
     await bgmManager.loadCatalog();
@@ -4009,7 +4089,7 @@ function renderChapterPickerGroup(title, chapters) {
   if (chapters.length === 0) return '';
   const cards = chapters.map((chapter) => {
     const warId = Number(chapter.id);
-    const progress = localIndex.readingProgress[String(warId)];
+    const progress = getChapterProgress(warId);
     const downloaded = isChapterDownloaded(warId);
     const completed = progress
       ? (progress.completedSections !== undefined && progress.completedSections !== null
@@ -4067,7 +4147,7 @@ function openChapterPicker() {
     btn.addEventListener('click', () => {
       const warId = Number(btn.dataset.warId);
       const resume = btn.dataset.chapterAction === 'resume';
-      const progress = localIndex.readingProgress[String(warId)];
+      const progress = getChapterProgress(warId);
       const startInfo = resume ? getResumeStartInfo(warId, progress) : { startQuestIdx: 0, startStepPtr: 0 };
       $('modal-backdrop').style.display = 'none';
       startGameFromTitle(

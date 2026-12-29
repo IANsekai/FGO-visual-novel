@@ -345,6 +345,13 @@ class ChapterDownloader {
       }
 
       if (scriptMap.size === 0) {
+        const parentWarId = Number(war.parentWarId) || 0;
+        const targetQuestId = Number(war.lastQuestId) || 0;
+        if (parentWarId > 0 && targetQuestId > 0) {
+          throw new Error(
+            `war/${numWarId} 是章节入口节点，本身没有独立关卡；实际剧情在 war/${parentWarId} 的 quest ${targetQuestId}，请下载并阅读父章节。`
+          );
+        }
         throw new Error(`war/${numWarId} 不包含主线剧情脚本`);
       }
 
