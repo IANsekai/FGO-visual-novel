@@ -1637,6 +1637,20 @@ function parseCommandTags(line, ast) {
       case 'charaFadeout':
         if (args[0]) ast.push({ type: 'chara_hide', slot: args[0] });
         break;
+      // 子镜头角色必须和主舞台角色分开。当前客户端没有子镜头画面，
+      // 因此 sub 层角色只保留状态，不渲染到主舞台上。
+      case 'charaLayer':
+        if (args.length >= 2 && args[0]) {
+          ast.push({
+            type: 'chara_layer',
+            slot: args[0],
+            layer: args[1].toLowerCase() === 'sub' ? 'sub' : 'normal'
+          });
+        }
+        break;
+      case 'subCameraOff':
+        ast.push({ type: 'subcamera_off' });
+        break;
       case 'bgm':
         if (args[0]) {
           const track = args[0];
@@ -1700,6 +1714,7 @@ function computeStateAt(targetAstIdx) {
     bgm: null,
     charaDefs: {},
     charaFaces: {},
+    charaLayers: {},
     visibleCharas: {},
     activeTalk: null
   };
@@ -1713,6 +1728,15 @@ function computeStateAt(targetAstIdx) {
       case 'chara_def':
         state.charaDefs[node.slot] = { assetId: node.assetId, name: node.name };
         state.charaFaces[node.slot] = 0;
+        delete state.charaLayers[node.slot];
+        break;
+      case 'chara_layer':
+        if (node.layer === 'sub') state.charaLayers[node.slot] = 'sub';
+        else delete state.charaLayers[node.slot];
+        break;
+      case 'subcamera_off':
+        // 子镜头关闭时，被分配到子镜头的槽位回到主舞台层。
+        state.charaLayers = {};
         break;
       case 'chara_change':
         if (state.charaDefs[node.slot]) {
@@ -1751,6 +1775,12 @@ function computeStateAt(targetAstIdx) {
     }
   }
   return state;
+}
+
+function getMainStageCharas(state) {
+  return Object.fromEntries(
+    Object.entries(state.visibleCharas).filter(([slot]) => state.charaLayers[slot] !== 'sub')
+  );
 }
 
 function goToStep(ptr) {
@@ -1824,19 +1854,22 @@ function renderStage(state, currentNode) {
   }
 
   const charaLayer = $('chara-layer');
+  // sub 镜头槽位只是素材引用，不能混入主舞台；否则 P/R 等替身立绘会和
+  // 正在说话的主角色叠在一起，造成异常遮挡。
+  const mainStageCharas = getMainStageCharas(state);
   const existingNodes = new Map();
   charaLayer.querySelectorAll('.chara-slot').forEach((el) => {
     existingNodes.set(el.dataset.slot, el);
   });
 
   for (const [slot, el] of existingNodes.entries()) {
-    if (!state.visibleCharas[slot]) {
+    if (!mainStageCharas[slot]) {
       el.remove();
       existingNodes.delete(slot);
     }
   }
 
-  Object.entries(state.visibleCharas).forEach(([slot, info]) => {
+  Object.entries(mainStageCharas).forEach(([slot, info]) => {
     const isActive = !state.activeTalk || state.activeTalk === slot;
     const targetClass = `chara-slot pos-${info.pos} ${isActive ? 'active' : 'dimmed'}`;
     let div = existingNodes.get(slot);
@@ -2495,7 +2528,7 @@ function showBacklog() {
 
 async function showFaceInspector() {
   const state = app.lastRenderedState;
-  const visible = state ? Object.entries(state.visibleCharas) : [];
+  const visible = state ? Object.entries(getMainStageCharas(state)) : [];
   if (visible.length === 0) {
     openModal('在场角色表情差分检查', '<div style="color:#9aa5b8;">当前画面没有显示角色立绘。</div>');
     return;

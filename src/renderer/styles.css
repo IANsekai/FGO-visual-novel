@@ -148,6 +148,7 @@ aside {
   border: 1px solid var(--border);
   border-radius: 10px;
   position: relative;
+  isolation: isolate;
   overflow: hidden;
   user-select: none;
   cursor: pointer;
@@ -163,7 +164,14 @@ aside {
   transition: background-image 0.35s ease, background-color 0.35s ease;
 }
 
-#chara-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#chara-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  isolation: isolate;
+  pointer-events: none;
+  overflow: hidden;
+}
 .chara-slot {
   position: absolute;
   bottom: -2%;
