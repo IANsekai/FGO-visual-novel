@@ -1697,7 +1697,13 @@ function formatDialogueText(raw) {
   let text = escapeHtml(raw);
   text = text.replace(/\[%1\]/g, escapeHtml(masterName));
   text = text.replace(/\[&amp;([^:\]]+):([^\]]+)\]/g, '$1');
-  text = text.replace(/\[#([^:\]]+):([^\]]+)\]/g, '<ruby>$1<rt>$2</rt></ruby>');
+  // FGO 注释：完整形式是「[#正文:注音]」，渲染为正文上方的小号注音；
+  // 只有一段的「[#正文]」是原文的傍点（强调），不是注音，两者都要保留正文。
+  text = text.replace(/\[#([^:\]]+):([^\]]*)\]/g, (_, base, annotation) => {
+    const note = annotation.trim();
+    return note ? `<ruby>${base}<rt>${note}</rt></ruby>` : base;
+  });
+  text = text.replace(/\[#([^\]]+)\]/g, '<span class="bouten">$1</span>');
   text = text.replace(/\[line\s+(\d+)\]/g, (_, n) => '—'.repeat(Math.min(Number(n), 12)));
   text = text.replace(/\[r\]/g, '<br>');
   text = text.replace(/\[[^\]]+\]/g, '');
@@ -1903,7 +1909,8 @@ function renderStage(state, currentNode) {
       const widthPct = (sprite.width / 1024) * 54;
       div.style.width = `${widthPct}%`;
       div.style.aspectRatio = `${sprite.width} / ${sprite.drawH}`;
-      div.style.bottom = sprite.bodyH >= 960 ? '-12%' : '-2%';
+      // 立绘整体上提 8%，给底部对话框留出更舒适的阅读空间；高画幅角色从更低的基线起算，保持相同位移。
+      div.style.bottom = sprite.bodyH >= 960 ? '-4%' : '6%';
       div.style.display = 'flex';
       const activeFace = Number(div.dataset.faceId || '0');
       spriteManager.drawToCanvas(canvas, sprite, activeFace, app.faceCompositing);
