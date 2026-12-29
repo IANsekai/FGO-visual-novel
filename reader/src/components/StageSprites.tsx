@@ -23,6 +23,15 @@ function loadBrowserImage(url: string) {
   });
 }
 
+function loadCharacterTexture(region: StoryLaunch["region"], characterId: string) {
+  return loadBrowserImage(characterTextureUrl(region, characterId)).catch((error) => {
+    if (region === "JP") throw error;
+    // CN sometimes lacks the base texture while its merged sheet fell back to
+    // JP. The JP texture dimensions describe the body height of that bitmap.
+    return loadBrowserImage(characterTextureUrl("JP", characterId));
+  });
+}
+
 function resolveImageCharacterCenterCorrection(
   image: HTMLImageElement,
   fit: "contain" | "cover",
@@ -171,7 +180,7 @@ function AtlasCharacterFigure({
 
     Promise.all([
       loadBrowserImage(mergedUrl),
-      loadBrowserImage(characterTextureUrl(region, character.id)).catch(() => null),
+      loadCharacterTexture(region, character.id).catch(() => null),
       getCharacterFigureMetadata(region, character.id).catch(() => null),
     ])
       .then(([merged, texture, metadata]) => {

@@ -190,10 +190,15 @@ export function resolveCharacterBodyHeight(
   figureHeight: number,
   metadata: CharacterFigureMetadata | null,
 ) {
+  const faceWidth = metadata?.extendData.faceSizeRect?.[0]
+    ?? metadata?.extendData.faceSize
+    ?? DEFAULT_FACE_SIZE;
   const faceHeight = metadata?.extendData.faceSizeRect?.[1]
     ?? metadata?.extendData.faceSize
     ?? DEFAULT_FACE_SIZE;
-  return faceHeight === DEFAULT_FACE_SIZE && figureHeight === DEFAULT_FIGURE_HEIGHT
+  return faceWidth === DEFAULT_FACE_SIZE
+    && faceHeight === DEFAULT_FACE_SIZE
+    && figureHeight === DEFAULT_FIGURE_HEIGHT
     ? figureHeight - faceHeight
     : figureHeight;
 }
@@ -226,10 +231,13 @@ export function resolveCharacterFaceRegion(
   const row = Math.floor(faceIndex / perRow);
   const page = Math.floor(row / perRow);
   const rowInPage = row % perRow;
+  const embeddedFaceRow = width === DEFAULT_FACE_SIZE
+    && height === DEFAULT_FACE_SIZE
+    && figureHeight === DEFAULT_FIGURE_HEIGHT;
 
   return {
     sourceX: column * width,
-    sourceY: height === DEFAULT_FACE_SIZE && figureHeight === DEFAULT_FIGURE_HEIGHT
+    sourceY: embeddedFaceRow
       ? DEFAULT_FIGURE_HEIGHT - DEFAULT_FACE_SIZE + height * row
       : figureHeight + FACE_PAGE_SIZE * page + rowInPage * height,
     width,

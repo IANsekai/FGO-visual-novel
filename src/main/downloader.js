@@ -8,6 +8,9 @@ const BGM_EXPORT_CN = 'https://api.atlasacademy.io/export/CN/nice_bgm.json';
 const WAR_EXPORT_CN = 'https://api.atlasacademy.io/export/CN/basic_war.json';
 const ASSET_CN = 'https://static.atlasacademy.io/CN';
 const ASSET_JP = 'https://static.atlasacademy.io/JP';
+// CN 1098307500's merged sheet has face cells that do not match the shared
+// CN/JP metadata; the JP sheet aligns. Avoid re-downloading the broken file.
+const JP_PREFERRED_CHARACTER_FIGURES = new Set(['1098307500']);
 
 function extractScriptAssets(rawText) {
   const backs = new Set();
@@ -440,13 +443,15 @@ class ChapterDownloader {
 
       for (const assetId of allCharas) {
         const relPath = `assets/CharaFigure/${assetId}/${assetId}_merged.png`;
+        const urls = [
+          `${ASSET_CN}/CharaFigure/${assetId}/${assetId}_merged.png`,
+          `${ASSET_JP}/CharaFigure/${assetId}/${assetId}_merged.png`
+        ];
+        if (JP_PREFERRED_CHARACTER_FIGURES.has(assetId)) urls.reverse();
         assetJobs.push({
           label: `立绘 ${assetId}`,
           relPath,
-          urls: [
-            `${ASSET_CN}/CharaFigure/${assetId}/${assetId}_merged.png`,
-            `${ASSET_JP}/CharaFigure/${assetId}/${assetId}_merged.png`
-          ]
+          urls
         });
       }
 

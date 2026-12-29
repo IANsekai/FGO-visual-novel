@@ -157,6 +157,27 @@ describe("character figure helpers", () => {
     });
   });
 
+  it("keeps the full body when the face cell is wider than 256px", () => {
+    const wideFace = {
+      ...metadata,
+      extendData: { faceSizeRect: [264, 256] },
+    };
+
+    expect(resolveCharacterBodyHeight(1024, wideFace)).toBe(1024);
+    expect(resolveCharacterFaceRegion(1, 1024, wideFace)).toEqual({
+      sourceX: 0,
+      sourceY: 1024,
+      width: 264,
+      height: 256,
+    });
+    expect(resolveCharacterFaceRegion(4, 1024, wideFace)).toEqual({
+      sourceX: 0,
+      sourceY: 1280,
+      width: 264,
+      height: 256,
+    });
+  });
+
   it("does not overlay a face when the script selects face zero", () => {
     expect(resolveCharacterFaceRegion(0, 1024, metadata)).toBeNull();
   });
