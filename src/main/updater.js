@@ -27,31 +27,25 @@ function isAllowedUpdateFile(repoPath) {
   return false;
 }
 
-function decodeXmlEntities(value) {
-  return String(value || '')
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)))
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&amp;/g, '&');
-}
-
-function parseLatestCommitAtom(xml) {
-  const entryMatch = String(xml || '').match(/<entry\b[^>]*>([\s\S]*?)<\/entry>/i);
-  if (!entryMatch) return null;
-  const entry = entryMatch[1];
-  const shaMatch = entry.match(/Grit::Commit\/([0-9a-f]{7,40})/i) || entry.match(/\/commit\/([0-9a-f]{7,40})/i);
-  if (!shaMatch) return null;
-  const titleMatch = entry.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
-  const updatedMatch = entry.match(/<updated\b[^>]*>([^<]+)<\/updated>/i);
-  return {
-    sha: shaMatch[1].toLowerCase(),
-    commitMessage: decodeXmlEntities(titleMatch ? titleMatch[1] : '').replace(/\s+/g, ' ').trim(),
-    commitDate: updatedMatch ? updatedMatch[1].trim() : '',
-    source: 'atom'
-  };
+function parsePatchCommit(text) {
+  const lines = String(text || '').split(/\r?\n/);
+  let commitDate = '';
+  let commitMessage = '';
+  for (let i = 0; i < lines.length; i += 1) {
+    if (!commitDate && /^Date:\s*/i.test(lines[i])) {
+      commitDate = lines[i].replace(/^Date:\s*/i, '').trim();
+    }
+    if (!commitMessage && /^Subject:\s*/i.test(lines[i])) {
+      commitMessage = lines[i].replace(/^Subject:\s*/i, '').replace(/^\[PATCH\]\s*/i, '').trim();
+      for (let j = i + 1; j < lines.length; j += 1) {
+        if (!/^\s+/.test(lines[j]) || !lines[j].trim()) break;
+        if (/^[A-Za-z-]+:\s/.test(lines[j].trim())) break;
+        commitMessage += ' ' + lines[j].trim();
+      }
+    }
+    if (commitDate && commitMessage) break;
+  }
+  return { commitMessage, commitDate };
 }
 
 function parseZipEntries(zipBuffer) {
@@ -269,16 +263,27 @@ class GitHubUpdater {
     throw new Error(`下载 ${filePath} 失败: ${lastErr ? lastErr.message : '网络超时'}`);
   }
 
-  async fetchCommitFromAtom(repo, branch) {
-    const branchPath = String(branch || '').split('/').map(encodeURIComponent).join('/');
-    const url = `https://github.com/${repo}/commits/${branchPath}.atom`;
-    const res = await this.fetchWithTimeout(url, {
-      Accept: 'application/atom+xml, application/xml;q=0.9, */*;q=0.8'
-    }, 20000);
-    if (!res.ok) throw new Error(`提交源返回 HTTP ${res.status}`);
-    const info = parseLatestCommitAtom(await res.text());
-    if (!info) throw new Error('提交源返回的数据格式无法识别');
-    return info;
+  async fetchLatestRefSha(repo, branch) {
+    const url = `https://github.com/${repo}.git/info/refs?service=git-upload-pack`;
+    const res = await this.fetchWithTimeout(url, { Accept: '*/*' }, 20000);
+    if (!res.ok) throw new Error(`Git 引用接口返回 HTTP ${res.status}`);
+    const text = await res.text();
+    const wanted = String(branch || '');
+    for (const rawLine of text.split('\n')) {
+      const line = rawLine.replace(/\0.*$/, '').trim();
+      const match = line.match(/([0-9a-f]{40}) refs\/heads\/(.+)$/i);
+      if (match && match[2] === wanted) return match[1].toLowerCase();
+    }
+    const err = new Error(`找不到仓库或分支：${repo} (${wanted})，请确认仓库为 Public 且已推送该分支`);
+    err.code = 'BRANCH_NOT_FOUND';
+    throw err;
+  }
+
+  async fetchCommitFromPatch(repo, sha) {
+    const url = `https://github.com/${repo}/commit/${encodeURIComponent(sha)}.patch`;
+    const res = await this.fetchWithTimeout(url, { Accept: 'text/plain, */*' }, 20000);
+    if (!res.ok) throw new Error(`提交 Patch 返回 HTTP ${res.status}`);
+    return parsePatchCommit(await res.text());
   }
 
   async fetchCommitFromApi(repo, branch) {
@@ -305,17 +310,28 @@ class GitHubUpdater {
   }
 
   async fetchLatestCommitInfo(repo, branch) {
-    let atomError = null;
+    let refError = null;
     try {
-      return await this.fetchCommitFromAtom(repo, branch);
+      const sha = await this.fetchLatestRefSha(repo, branch);
+      let meta = { commitMessage: '', commitDate: '' };
+      try {
+        meta = await this.fetchCommitFromPatch(repo, sha);
+      } catch (_) {}
+      return {
+        sha,
+        commitMessage: meta.commitMessage,
+        commitDate: meta.commitDate,
+        source: meta.commitMessage ? 'git-ref+patch' : 'git-ref'
+      };
     } catch (err) {
-      atomError = err;
+      if (err.code === 'BRANCH_NOT_FOUND') throw err;
+      refError = err;
     }
     try {
       return await this.fetchCommitFromApi(repo, branch);
     } catch (apiErr) {
-      if (apiErr.code === 'GITHUB_RATE_LIMIT' && atomError) {
-        throw new Error(`备用提交源不可用（${atomError.message}），GitHub API 同时已触发频率限制，请稍后再试`);
+      if (apiErr.code === 'GITHUB_RATE_LIMIT' && refError) {
+        throw new Error(`Git 引用通道不可用（${refError.message}），GitHub API 同时已触发频率限制，请稍后再试`);
       }
       throw apiErr;
     }
