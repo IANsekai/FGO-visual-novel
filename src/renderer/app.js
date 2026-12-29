@@ -2330,7 +2330,7 @@ function renderDownloadManager() {
     const mainCount = getMainChapters().length;
     $('dm-disk-stats').textContent =
       `目录共 ${totalCatalog} 章（主线 ${mainCount}）· 已离线 ${chCount} 章 · 占用 ${formatBytes(stats.totalBytes)}（背景 ${formatBytes(stats.breakdown.back.bytes)} / 立绘 ${formatBytes(stats.breakdown.chara.bytes)} / BGM ${formatBytes(stats.breakdown.bgm.bytes)}）`;
-    $('dm-data-path').textContent = `本地绿色数据包路径：${stats.dataDir}`;
+    $('dm-data-path').textContent = `本地数据目录：${stats.dataDir}`;
   }
 
   updateBatchUi();

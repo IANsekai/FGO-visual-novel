@@ -32,21 +32,17 @@ const MIME_MAP = {
   '.txt': 'text/plain; charset=utf-8'
 };
 
-function resolvePortableDataDir() {
+function resolveDataDir() {
   if (process.env.PORTABLE_EXECUTABLE_DIR) {
+    // 便携版：继续把数据放在便携 EXE 同目录的 data/ 下，方便整体拷贝。
     return path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'data');
   }
   if (!app.isPackaged) {
+    // 源码开发：使用仓库根目录的 data/（已在 .gitignore 中忽略）。
     return path.resolve(__dirname, '..', '..', 'data');
   }
-  const exeSibling = path.join(path.dirname(app.getPath('exe')), 'data');
-  try {
-    fs.mkdirSync(exeSibling, { recursive: true });
-    fs.accessSync(exeSibling, fs.constants.W_OK);
-    return exeSibling;
-  } catch (_) {
-    return path.join(app.getPath('userData'), 'data');
-  }
+  // 安装版：存档与离线资源必须和安装目录分离，否则升级或卸载时会被一起清掉。
+  return path.join(app.getPath('userData'), 'data');
 }
 
 let mainWindow = null;
@@ -237,7 +233,7 @@ function createWindow() {
 
 app.whenReady().then(() => {
   const appRootDir = path.resolve(__dirname, '..', '..');
-  const dataDir = resolvePortableDataDir();
+  const dataDir = resolveDataDir();
   storage = new LocalStorageManager(dataDir);
   storage.ensureDirsSync();
   downloader = new ChapterDownloader(storage);
