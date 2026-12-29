@@ -2092,6 +2092,44 @@ async function advanceReaderToNextQuest(completedQuestId) {
   });
 }
 
+// 旧渲染器的 legacyStepPtr 把 section_start / battle_skip 也编号，
+// 而新 ADV 引擎的 legacyCursor 只按 message + choice 边界编号。
+// 用引擎自己的 analyzeScript 结果计算 1-based 的 message/choice 序号，
+// 否则“跳到缺失台词”会落到后面的句子上。
+function computeEngineLegacyStepPtr(scripts, scriptId, lineNumber) {
+  if (!window.FGOReaderEngine || typeof window.FGOReaderEngine.analyzeScript !== 'function') return null;
+  const targetScript = String(scriptId || '');
+  const targetLine = Number(lineNumber);
+  if (!targetScript || !Number.isFinite(targetLine)) return null;
+  let precedingStops = 0;
+  for (const script of scripts) {
+    let analysis;
+    try {
+      analysis = window.FGOReaderEngine.analyzeScript(script.text, script.scriptId, 'CN');
+    } catch (_) {
+      return null;
+    }
+    const messages = Array.isArray(analysis.messages) ? analysis.messages : [];
+    const choices = Array.isArray(analysis.choices) ? analysis.choices : [];
+    if (String(script.scriptId) !== targetScript) {
+      precedingStops += messages.length + choices.length;
+      continue;
+    }
+    const boundaries = [
+      ...messages.map((message) => ({ position: Number(message.instructionIndex), line: Number(message.line) })),
+      ...choices.map((choice) => ({ position: Number(choice.instructionIndex), line: Number(choice.line) }))
+    ].filter((boundary) => Number.isFinite(boundary.position) && boundary.position >= 0)
+      .sort((left, right) => left.position - right.position);
+    if (boundaries.length === 0) return null;
+    let chosenIndex = 0;
+    for (let i = 0; i < boundaries.length; i += 1) {
+      if (Number.isFinite(boundaries[i].line) && boundaries[i].line <= targetLine) chosenIndex = i;
+    }
+    return 1 + precedingStops + chosenIndex;
+  }
+  return null;
+}
+
 async function launchReaderEngineForQuest(questIdx, options = {}) {
   if (!window.FGOReaderEngine || typeof window.FGOReaderEngine.open !== 'function') {
     return false;
@@ -2119,6 +2157,11 @@ async function launchReaderEngineForQuest(questIdx, options = {}) {
     && Number(options.readerResume.warId) === Number(app.warId)
     ? options.readerResume
     : null;
+  let engineLegacyStepPtr = resume ? undefined : options.legacyStepPtr;
+  if (!resume && options.startScriptId && options.startScriptLine) {
+    const mappedStepPtr = computeEngineLegacyStepPtr(scripts, options.startScriptId, options.startScriptLine);
+    if (mappedStepPtr !== null) engineLegacyStepPtr = mappedStepPtr;
+  }
   const nextQuest = app.quests[questIdx + 1] || null;
   const assetUrls = buildReaderAssetUrls();
 
@@ -2166,7 +2209,7 @@ async function launchReaderEngineForQuest(questIdx, options = {}) {
             choiceTrail: Array.isArray(resume.choiceTrail) ? resume.choiceTrail : []
           }
         : undefined,
-      legacyStepPtr: resume ? undefined : options.legacyStepPtr,
+      legacyStepPtr: engineLegacyStepPtr,
       nextSectionTitle: nextQuest ? getQuestCatalogLabel(nextQuest, questIdx + 1) : undefined,
       onExit: () => { void handleReaderEngineExit(); },
       onOpenSaves: () => { void openReaderEngineSaveManager(); },
@@ -2435,7 +2478,9 @@ async function loadQuest(questIdx, options = {}) {
     if (autoSave) await commitAutoSaveAndProgress();
     await launchReaderEngineForQuest(questIdx, {
       readerResume,
-      legacyStepPtr: targetPtr
+      legacyStepPtr: targetPtr,
+      startScriptId,
+      startScriptLine
     });
   } catch (err) {
     app.isTransitioning = false;
