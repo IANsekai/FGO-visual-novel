@@ -25,6 +25,8 @@ const MIME_MAP = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
   '.mp3': 'audio/mpeg',
   '.ogg': 'audio/ogg',
   '.wav': 'audio/wav',
@@ -219,7 +221,7 @@ function createWindow() {
     minHeight: 700,
     backgroundColor: '#0f1117',
     autoHideMenuBar: true,
-    title: 'FGO 剧情视觉小说客户端 v2.5.1',
+    title: 'FGO 剧情视觉小说客户端 v2.6.0',
     webPreferences: {
       preload: path.join(__dirname, '..', 'preload', 'preload.js'),
       contextIsolation: true,

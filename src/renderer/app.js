@@ -805,6 +805,7 @@ class BgmManager {
     if (this.masterVolume > 0 && this.muted) this.muted = false;
     persistSettings({ bgmVolume: this.masterVolume, bgmMuted: this.muted });
     this.applyVolumeImmediate();
+    syncMovieAudioToBgm();
     this.syncControlsUi();
     this.updateUi();
   }
@@ -821,6 +822,7 @@ class BgmManager {
         if (this.activeAudio.paused && this.currentTrack) this.tryPlayActive();
       }
     }
+    syncMovieAudioToBgm();
     this.syncControlsUi();
     this.updateUi();
   }
@@ -1048,11 +1050,222 @@ const app = {
   questCache: new Map(),
   completedQuestIds: new Set(),
   sessionBacklog: [],
+  playedMovieKeys: new Set(),
   lastRenderedState: null,
   renderToken: 0,
   isTitleVisible: true,
-  saveModalFromTitle: false
+  saveModalFromTitle: false,
+  moviePlayer: null
 };
+
+function resolveMovieSources(name) {
+  const rel = `Movie/${name}.mp4`;
+  if (hasLocalAsset(rel)) {
+    return { urls: [getLocalAssetUrl(rel)], local: true };
+  }
+  if (localIndex.offlineOnly) {
+    return { urls: [], local: false };
+  }
+  const encodedName = encodeURIComponent(name);
+  return {
+    urls: [
+      `${ASSET_CN}/Movie/${encodedName}.mp4`,
+      `${ASSET_JP}/Movie/${encodedName}.mp4`
+    ],
+    local: false
+  };
+}
+
+function syncMovieAudioToBgm() {
+  if (app.moviePlayer) app.moviePlayer.syncAudio();
+}
+
+class MoviePlayer {
+  constructor() {
+    this.layer = $('movie-layer');
+    this.video = $('movie-video');
+    this.statusEl = $('movie-status');
+    this.titleEl = $('movie-title');
+    this.skipBtn = $('movie-skip');
+    this.session = null;
+    this.seq = 0;
+
+    this.video.addEventListener('playing', () => {
+      if (!this.session) return;
+      this.session.failed = false;
+      this.setStatus('', false);
+    });
+    this.video.addEventListener('waiting', () => {
+      if (this.session && !this.session.failed) this.setStatus('动画缓冲中…', true);
+    });
+    this.video.addEventListener('ended', () => this.finish('ended'));
+    this.video.addEventListener('error', () => this.handleSourceError());
+    this.skipBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.skip();
+    });
+  }
+
+  isActive() {
+    return Boolean(this.session);
+  }
+
+  setStatus(text, show) {
+    this.statusEl.textContent = text || '';
+    this.statusEl.classList.toggle('show', Boolean(show));
+  }
+
+  syncAudio() {
+    if (!this.session) return;
+    const volume = Math.max(0, Math.min(1, Number(bgmManager.masterVolume) || 0));
+    this.video.volume = volume;
+    this.video.muted = Boolean(bgmManager.muted) || volume === 0;
+  }
+
+  play(node, key, onFinish = null) {
+    if (this.session && this.session.key === key) return;
+    this.stop();
+
+    const sources = resolveMovieSources(node.name);
+    this.session = {
+      key,
+      name: node.name,
+      urls: sources.urls,
+      urlIndex: 0,
+      skippable: node.skippable !== false,
+      seq: ++this.seq,
+      failed: false,
+      onFinish: typeof onFinish === 'function' ? onFinish : null
+    };
+
+    this.layer.classList.add('active');
+    this.layer.classList.remove('is-error');
+    this.layer.setAttribute('aria-hidden', 'false');
+    // 动画可能紧跟在分支选项之后；选项层在 z-index 上高于影片，必须暂时收起。
+    $('choice-layer').style.display = 'none';
+    $('banner-overlay').style.display = 'none';
+    this.titleEl.textContent = '剧情动画';
+    this.skipBtn.textContent = '跳过动画 ▸';
+    this.skipBtn.hidden = this.session.skippable === false;
+    this.setStatus('正在加载动画…', true);
+    this.syncAudio();
+
+    if (sources.urls.length === 0) {
+      this.showError('此动画尚未离线保存。请连接网络，或先在资源管理中下载本章离线资源。');
+      return;
+    }
+    this.loadCurrentSource();
+  }
+
+  loadCurrentSource() {
+    const session = this.session;
+    if (!session) return;
+    this.layer.classList.remove('is-error');
+    this.skipBtn.hidden = session.skippable === false;
+    this.skipBtn.textContent = '跳过动画 ▸';
+    this.titleEl.textContent = '剧情动画';
+    this.setStatus(session.urlIndex === 0 ? '正在加载动画…' : '正在切换备用片源…', true);
+    this.syncAudio();
+
+    this.video.src = session.urls[session.urlIndex];
+    try {
+      this.video.load();
+    } catch (_) {}
+
+    const playAttempt = this.video.play();
+    if (playAttempt && typeof playAttempt.catch === 'function') {
+      playAttempt.catch((err) => {
+        if (!this.session || this.session.seq !== session.seq) return;
+        // 只有自动播放策略拦截才需要静音重试；404/解码失败等媒体错误
+        // 交给 video 的 error 事件统一尝试下一个片源。
+        if (!err || err.name !== 'NotAllowedError') return;
+        if (this.video.muted) {
+          this.showError('动画无法自动播放。请点击“继续剧情”，或检查系统媒体组件。');
+          return;
+        }
+        // 系统拦截有声自动播放时，先静音播放，确保重要演出不中断。
+        this.video.muted = true;
+        const mutedAttempt = this.video.play();
+        if (mutedAttempt && typeof mutedAttempt.catch === 'function') {
+          mutedAttempt.catch((retryErr) => {
+            if (this.session && this.session.seq === session.seq
+              && retryErr && retryErr.name === 'NotAllowedError') {
+              this.showError('动画无法自动播放。请点击“继续剧情”，或检查系统媒体组件。');
+            }
+          });
+        }
+      });
+    }
+  }
+
+  handleSourceError() {
+    const session = this.session;
+    if (!session || session.failed) return;
+    if (session.urlIndex + 1 < session.urls.length) {
+      session.urlIndex += 1;
+      this.loadCurrentSource();
+      return;
+    }
+    this.showError('动画资源加载失败。请检查网络连接，或下载本章离线资源后继续。');
+  }
+
+  showError(message) {
+    const session = this.session;
+    if (!session) return;
+    session.failed = true;
+    try { this.video.pause(); } catch (_) {}
+    this.layer.classList.add('is-error');
+    this.titleEl.textContent = '过场动画';
+    this.skipBtn.hidden = false;
+    this.skipBtn.textContent = '继续剧情 ▸';
+    this.setStatus(message, true);
+  }
+
+  skip() {
+    const session = this.session;
+    if (!session) return;
+    if (session.failed) {
+      this.finish('error');
+      return;
+    }
+    if (session.skippable === false) {
+      showStageToast('该段动画为固定演出，暂不可跳过');
+      return;
+    }
+    this.finish('skipped');
+  }
+
+  cleanupMedia() {
+    try { this.video.pause(); } catch (_) {}
+    try {
+      this.video.removeAttribute('src');
+      this.video.load();
+    } catch (_) {}
+    this.layer.classList.remove('active', 'is-error');
+    this.layer.setAttribute('aria-hidden', 'true');
+    this.titleEl.textContent = '剧情动画';
+    this.skipBtn.textContent = '跳过动画 ▸';
+    this.skipBtn.hidden = false;
+    this.setStatus('', false);
+  }
+
+  finish(reason) {
+    if (!this.session) return;
+    const onFinish = this.session.onFinish;
+    this.session = null;
+    this.cleanupMedia();
+    if (reason === 'error') showStageToast('动画未能播放，已继续剧情');
+    if (onFinish) onFinish(reason);
+  }
+
+  stop() {
+    if (!this.session) return;
+    this.session = null;
+    this.cleanupMedia();
+  }
+}
+
+app.moviePlayer = new MoviePlayer();
 
 let pendingSettingsPatch = {};
 let settingsTimer = null;
@@ -1082,6 +1295,9 @@ function buildCurrentSaveRecord(note = '') {
     } else if (node.type === 'choice') {
       speaker = '分支选项';
       snippet = node.options.map((o) => stripHtml(o.text)).join(' / ').slice(0, 72);
+    } else if (node.type === 'movie') {
+      speaker = '动画演出';
+      snippet = node.name || '';
     } else {
       speaker = node.kicker || '转场';
       snippet = node.title || '';
@@ -1104,15 +1320,53 @@ function buildCurrentSaveRecord(note = '') {
   };
 }
 
+function mapLegacyQuestIndex(quests, legacyIdx) {
+  if (!Array.isArray(quests) || quests.length === 0) return 0;
+  const safeLegacyIdx = Math.max(0, Math.min(Number(legacyIdx) || 0, quests.length - 1));
+  const legacyOrder = [...quests].sort((a, b) => Number(a.id) - Number(b.id));
+  const target = legacyOrder[safeLegacyIdx];
+  if (!target) return 0;
+  const mapped = quests.findIndex((q) => Number(q.id) === Number(target.id));
+  return mapped >= 0 ? mapped : safeLegacyIdx;
+}
+
+function getResumeStartInfo(warId, progress = null) {
+  const rp = progress || (localIndex.readingProgress && localIndex.readingProgress[String(warId)]);
+  if (!rp) return { startQuestIdx: 0, startStepPtr: 0 };
+  const autoSave = localIndex.saves && localIndex.saves.autoSave;
+  if (rp.lastQuestId !== undefined && rp.lastQuestId !== null) {
+    return {
+      startQuestId: rp.lastQuestId,
+      startQuestIdx: rp.lastQuestIdx || 0,
+      startStepPtr: rp.lastStepPtr || 0
+    };
+  }
+  if (autoSave && Number(autoSave.warId) === Number(warId)
+    && autoSave.questId !== undefined && autoSave.questId !== null) {
+    return {
+      startQuestId: autoSave.questId,
+      startQuestIdx: rp.lastQuestIdx || 0,
+      startStepPtr: rp.lastStepPtr || 0
+    };
+  }
+  // 旧版本按 quest id 排序且未保存 questId；按旧索引映射回 API 的正式顺序。
+  return {
+    startQuestIdx: rp.lastQuestIdx || 0,
+    startStepPtr: rp.lastStepPtr || 0,
+    legacyStartIndex: true
+  };
+}
+
 async function commitAutoSaveAndProgress() {
   if (!desktop || app.currentQuestIdx < 0 || app.stepPtr < 0) return false;
   const record = buildCurrentSaveRecord();
-  persistSettings({ warId: app.warId, questIdx: app.currentQuestIdx, stepPtr: app.stepPtr });
+  persistSettings({ warId: app.warId, questIdx: app.currentQuestIdx, questId: record.questId, stepPtr: app.stepPtr });
   try {
     localIndex.saves = await desktop.saveSlot('auto', record);
     const patch = {
       warName: app.warName,
       lastQuestIdx: app.currentQuestIdx,
+      lastQuestId: record.questId,
       lastStepPtr: app.stepPtr,
       lastQuestName: record.questName,
       totalQuests: app.quests.length,
@@ -1166,7 +1420,14 @@ async function loadFromSaveRecord(record, toastMsg = null) {
 
   let loadOk = true;
   if (Number(record.warId) === Number(app.warId) && app.quests.length > 0) {
-    await loadQuest(record.questIdx || 0, {
+    let targetQuestIdx = record.questIdx || 0;
+    if (record.questId !== undefined && record.questId !== null) {
+      const byId = app.quests.findIndex((q) => Number(q.id) === Number(record.questId));
+      if (byId >= 0) targetQuestIdx = byId;
+    } else {
+      targetQuestIdx = mapLegacyQuestIndex(app.quests, targetQuestIdx);
+    }
+    await loadQuest(targetQuestIdx, {
       startStep: record.stepPtr || 0,
       keepAuto: false,
       showSectionCard: record.stepPtr === 0
@@ -1174,6 +1435,8 @@ async function loadFromSaveRecord(record, toastMsg = null) {
   } else {
     loadOk = await loadWar(record.warId, {
       startQuestIdx: record.questIdx || 0,
+      startQuestId: record.questId !== undefined ? record.questId : null,
+      legacyStartIndex: record.questId === undefined || record.questId === null,
       startStepPtr: record.stepPtr || 0,
       keepAuto: false
     });
@@ -1193,7 +1456,14 @@ async function loadFromSaveRecord(record, toastMsg = null) {
 // Step 1: 加载章节（本地优先 -> 在线兜底）
 // ==========================================
 async function loadWar(warId, options = {}) {
-  const { startQuestIdx = 0, startStepPtr = 0, keepAuto = false } = options;
+  const {
+    startQuestIdx = 0,
+    startQuestId = null,
+    legacyStartIndex = false,
+    startStepPtr = 0,
+    keepAuto = false
+  } = options;
+  if (app.moviePlayer && app.moviePlayer.isActive()) app.moviePlayer.stop();
   if (!keepAuto) stopAuto();
   app.isTransitioning = true;
   app.warId = Number(warId);
@@ -1247,7 +1517,8 @@ async function loadWar(warId, options = {}) {
         }
       }
     }
-    mainQuests.sort((a, b) => a.id - b.id);
+    // 保留 API spots 的正式剧情顺序。终章等章节的 quest id 并不按剧情顺序递增，
+    // 按 id 排序会把决断战、尾声和开头章节打乱。
     app.quests = mainQuests;
     app.currentQuestIdx = -1;
 
@@ -1256,7 +1527,18 @@ async function loadWar(warId, options = {}) {
 
     app.isTransitioning = false;
     if (mainQuests.length > 0) {
-      const safeQuestIdx = Math.max(0, Math.min(startQuestIdx, mainQuests.length - 1));
+      let safeQuestIdx = Math.max(0, Math.min(startQuestIdx, mainQuests.length - 1));
+      let matchedById = false;
+      if (startQuestId !== null && startQuestId !== undefined) {
+        const byId = mainQuests.findIndex((q) => Number(q.id) === Number(startQuestId));
+        if (byId >= 0) {
+          safeQuestIdx = byId;
+          matchedById = true;
+        }
+      }
+      if (!matchedById && legacyStartIndex) {
+        safeQuestIdx = mapLegacyQuestIndex(mainQuests, startQuestIdx);
+      }
       await loadQuest(safeQuestIdx, {
         startStep: startStepPtr,
         keepAuto,
@@ -1383,7 +1665,7 @@ function fetchQuestAst(questIdx) {
           const rawText = await loadScriptRawText(sc);
           if (!rawText) continue;
           const parsed = parseFgoScript(rawText);
-          if (parsed.some((n) => n.type === 'dialogue' || n.type === 'choice')) {
+          if (parsed.some((n) => n.type === 'dialogue' || n.type === 'choice' || n.type === 'movie')) {
             hasPlayableContent = true;
           }
           mergedAst.push(...parsed);
@@ -1464,11 +1746,13 @@ async function loadQuest(questIdx, options = {}) {
   if (questIdx < 0 || questIdx >= app.quests.length) return;
   if (app.isTransitioning) return;
 
+  if (app.moviePlayer && app.moviePlayer.isActive()) app.moviePlayer.stop();
   if (!keepAuto) stopAuto();
   app.isTransitioning = true;
 
   const quest = app.quests[questIdx];
   app.currentQuestIdx = questIdx;
+  app.playedMovieKeys = new Set();
   updateSidebarState(questIdx);
   $('section-badge').textContent = `第 ${questIdx + 1}/${app.quests.length} 节 · ${quest.name}`;
   setStatus(`正在加载：${quest.name}...`);
@@ -1649,6 +1933,34 @@ function parseCommandTags(line, ast) {
       case 'scene':
         if (args[0]) ast.push({ type: 'bg', sceneId: args[0] });
         break;
+      case 'sceneSet':
+        // sceneSet 把一张 Back/ 背景注册到角色槽位，作为可淡入淡出/缩放的背景层。
+        if (args.length >= 2 && args[0] && args[1]) {
+          ast.push({ type: 'special_def', slot: args[0], kind: 'scene', assetId: args[1] });
+        }
+        break;
+      case 'imageSet':
+        // imageSet 用于 CG、切镜、黑场渐变等特殊画面层（Image/ 资源）。
+        if (args.length >= 2 && args[0] && args[1]) {
+          ast.push({ type: 'special_def', slot: args[0], kind: 'image', assetId: args[1] });
+        }
+        break;
+      case 'movie':
+      case 'criMovie': {
+        // movie / criMovie 是等待播放完毕的剧情过场动画，资源位于 Movie/<name>.mp4。
+        const movieName = (args[0] || '').trim();
+        if (!movieName || !/^[A-Za-z0-9_.-]+$/.test(movieName)) break;
+        const second = (args[1] || '').trim();
+        const audioMode = ['bgmPlay', 'bgmStop', 'seStop'].includes(second) ? second : 'bgmPlay';
+        const skipArg = (args[2] || '').trim().toLowerCase();
+        ast.push({
+          type: 'movie',
+          name: movieName,
+          audioMode,
+          skippable: skipArg !== 'false'
+        });
+        break;
+      }
       case 'charaSet':
         if (args.length >= 2) {
           ast.push({ type: 'chara_def', slot: args[0], assetId: args[1], name: args.slice(3).join(' ') || args[0] });
@@ -1680,6 +1992,16 @@ function parseCommandTags(line, ast) {
           ast.push({ type: 'chara_move', slot: args[0], pos: normalizePos(args[1]) });
         }
         break;
+      case 'charaScale':
+        if (args.length >= 2 && !Number.isNaN(parseFloat(args[1]))) {
+          ast.push({ type: 'chara_scale', slot: args[0], scale: parseFloat(args[1]) });
+        }
+        break;
+      case 'charaDepth':
+        if (args.length >= 2 && !Number.isNaN(parseFloat(args[1]))) {
+          ast.push({ type: 'chara_depth', slot: args[0], depth: parseFloat(args[1]) });
+        }
+        break;
       case 'charaFadeout':
         if (args[0]) ast.push({ type: 'chara_hide', slot: args[0] });
         break;
@@ -1690,9 +2012,19 @@ function parseCommandTags(line, ast) {
           ast.push({
             type: 'chara_layer',
             slot: args[0],
-            layer: args[1].toLowerCase() === 'sub' ? 'sub' : 'normal'
+            layer: args[1].toLowerCase() === 'sub' ? 'sub' : 'normal',
+            channel: (args[2] || '#A').toUpperCase()
           });
         }
+        break;
+      case 'subRenderFadein':
+      case 'subRenderFadeout':
+        // 子镜头里的背景/CG 由 subRender 控制显隐；没有独立子镜头画面时，
+        // 至少按通道显隐把可见的特殊图层绘制到主舞台，避免已经淡出的层残留。
+        ast.push({
+          type: cmd === 'subRenderFadein' ? 'subrender_show' : 'subrender_hide',
+          channel: (args.find((arg) => arg.startsWith('#')) || '#A').toUpperCase()
+        });
         break;
       case 'subCameraOff':
         ast.push({ type: 'subcamera_off' });
@@ -1767,6 +2099,8 @@ function computeStateAt(targetAstIdx) {
     charaDefs: {},
     charaFaces: {},
     charaLayers: {},
+    charaLayerChannels: {},
+    subRenderVisible: {},
     visibleCharas: {},
     activeTalk: null
   };
@@ -1776,22 +2110,46 @@ function computeStateAt(targetAstIdx) {
     switch (node.type) {
       case 'bg': state.bg = node.sceneId; break;
       case 'bgm': state.bgm = node.name ? { name: node.name, fade: node.fade, volume: node.volume } : null; break;
+      case 'movie':
+        // 过场动画的 bgmStop 会终止当前 BGM；bgmPlay/seStop 保留原 BGM 状态。
+        if (node.audioMode === 'bgmStop') state.bgm = null;
+        break;
       case 'chara_clear_all': state.visibleCharas = {}; state.activeTalk = null; break;
       case 'chara_def':
-        state.charaDefs[node.slot] = { assetId: node.assetId, name: node.name };
+        state.charaDefs[node.slot] = { kind: 'chara', assetId: node.assetId, name: node.name, scale: 1, depth: 0 };
         state.charaFaces[node.slot] = 0;
         delete state.charaLayers[node.slot];
+        delete state.charaLayerChannels[node.slot];
+        break;
+      case 'special_def':
+        state.charaDefs[node.slot] = { kind: node.kind, assetId: node.assetId, name: '', scale: 1, depth: 0 };
+        state.charaFaces[node.slot] = 0;
+        delete state.charaLayers[node.slot];
+        delete state.charaLayerChannels[node.slot];
         break;
       case 'chara_layer':
-        if (node.layer === 'sub') state.charaLayers[node.slot] = 'sub';
-        else delete state.charaLayers[node.slot];
+        if (node.layer === 'sub') {
+          state.charaLayers[node.slot] = 'sub';
+          state.charaLayerChannels[node.slot] = node.channel || '#A';
+        } else {
+          delete state.charaLayers[node.slot];
+          delete state.charaLayerChannels[node.slot];
+        }
+        break;
+      case 'subrender_show':
+        state.subRenderVisible[node.channel] = true;
+        break;
+      case 'subrender_hide':
+        state.subRenderVisible[node.channel] = false;
         break;
       case 'subcamera_off':
         // 子镜头关闭时，被分配到子镜头的槽位回到主舞台层。
         state.charaLayers = {};
+        state.charaLayerChannels = {};
+        state.subRenderVisible = {};
         break;
       case 'chara_change':
-        if (state.charaDefs[node.slot]) {
+        if (state.charaDefs[node.slot] && state.charaDefs[node.slot].kind === 'chara') {
           state.charaDefs[node.slot].assetId = node.assetId;
           state.charaFaces[node.slot] = 0;
           if (state.visibleCharas[node.slot]) {
@@ -1806,16 +2164,28 @@ function computeStateAt(targetAstIdx) {
         break;
       case 'chara_show':
         if (state.charaDefs[node.slot]) {
+          const def = state.charaDefs[node.slot];
           state.visibleCharas[node.slot] = {
-            assetId: state.charaDefs[node.slot].assetId,
-            name: state.charaDefs[node.slot].name,
+            kind: def.kind || 'chara',
+            assetId: def.assetId,
+            name: def.name,
             pos: node.pos,
-            faceId: state.charaFaces[node.slot] ?? 0
+            faceId: state.charaFaces[node.slot] ?? 0,
+            scale: def.scale || 1,
+            depth: def.depth || 0
           };
         }
         break;
       case 'chara_move':
         if (state.visibleCharas[node.slot]) state.visibleCharas[node.slot].pos = node.pos;
+        break;
+      case 'chara_scale':
+        if (state.charaDefs[node.slot]) state.charaDefs[node.slot].scale = node.scale;
+        if (state.visibleCharas[node.slot]) state.visibleCharas[node.slot].scale = node.scale;
+        break;
+      case 'chara_depth':
+        if (state.charaDefs[node.slot]) state.charaDefs[node.slot].depth = node.depth;
+        if (state.visibleCharas[node.slot]) state.visibleCharas[node.slot].depth = node.depth;
         break;
       case 'chara_hide':
         delete state.visibleCharas[node.slot];
@@ -1831,12 +2201,26 @@ function computeStateAt(targetAstIdx) {
 
 function getMainStageCharas(state) {
   return Object.fromEntries(
-    Object.entries(state.visibleCharas).filter(([slot]) => state.charaLayers[slot] !== 'sub')
+    Object.entries(state.visibleCharas).filter(([slot, info]) => info.kind === 'chara' && state.charaLayers[slot] !== 'sub')
+  );
+}
+
+function getMainStageSpecials(state) {
+  return Object.fromEntries(
+    // 特殊背景/CG 经常被脚本放进 sub 层再通过 subRender 显示。
+    // 客户端没有独立子镜头画面，因此把特殊图层直接画到主舞台，避免整屏丢失。
+    Object.entries(state.visibleCharas).filter(([slot, info]) => {
+      if (info.kind === 'chara') return false;
+      if (state.charaLayers[slot] !== 'sub') return true;
+      const channel = state.charaLayerChannels[slot] || '#A';
+      return state.subRenderVisible[channel] === true;
+    })
   );
 }
 
 function goToStep(ptr) {
   if (ptr < 0 || ptr >= app.stopIndices.length) return;
+  if (app.moviePlayer && app.moviePlayer.isActive()) app.moviePlayer.stop();
   app.stepPtr = ptr;
   const targetAstIdx = app.stopIndices[ptr];
   const state = computeStateAt(targetAstIdx);
@@ -1883,6 +2267,94 @@ function resolveBackgroundCss(sceneId) {
   if (hasLocalAsset(rel)) return `url("${getLocalAssetUrl(rel)}")`;
   if (localIndex.offlineOnly) return 'none';
   return `url("${ASSET_CN}/Back/back${sceneId}.png"), url("${ASSET_JP}/Back/back${sceneId}.png")`;
+}
+
+function resolveSpecialLayerCss(kind, assetId) {
+  const id = String(assetId || '').trim();
+  if (!id) return null;
+
+  if (kind === 'scene') {
+    if (id === '10000') return { backgroundColor: '#0a0a0c', backgroundImage: 'none', backgroundSize: 'cover' };
+    if (id === '10001') return { backgroundColor: '#f4f4f6', backgroundImage: 'none', backgroundSize: 'cover' };
+  }
+
+  let rels = [];
+  let backgroundSize = 'contain';
+  if (kind === 'scene') {
+    rels = [`Back/back${id}.png`];
+    backgroundSize = 'cover';
+  } else if (/^back/i.test(id)) {
+    rels = [`Image/${id}/${id}.png`, `Back/${id}.png`];
+    backgroundSize = 'cover';
+  } else if (/^\d+$/.test(id)) {
+    rels = [`Image/${id}/${id}.png`, `Back/back${id}.png`];
+    backgroundSize = 'cover';
+  } else {
+    rels = [`Image/${id}/${id}.png`];
+  }
+
+  const localRel = rels.find((rel) => hasLocalAsset(rel));
+  if (localRel) {
+    return {
+      backgroundColor: 'transparent',
+      backgroundImage: `url("${getLocalAssetUrl(localRel)}")`,
+      backgroundSize
+    };
+  }
+  if (localIndex.offlineOnly) {
+    return { backgroundColor: 'transparent', backgroundImage: 'none', backgroundSize };
+  }
+
+  const urls = [];
+  for (const rel of rels) {
+    const encodedRel = rel.split('/').map(encodeURIComponent).join('/');
+    urls.push(`${ASSET_CN}/${encodedRel}`, `${ASSET_JP}/${encodedRel}`);
+  }
+  return {
+    backgroundColor: 'transparent',
+    backgroundImage: urls.map((url) => `url("${url}")`).join(', '),
+    backgroundSize
+  };
+}
+
+function renderSpecialLayers(state) {
+  const specials = getMainStageSpecials(state);
+  for (const kind of ['scene', 'image']) {
+    const layer = $(kind === 'scene' ? 'scene-layer' : 'image-layer');
+    const existing = new Map();
+    layer.querySelectorAll('.special-slot').forEach((el) => existing.set(el.dataset.slot, el));
+    const wanted = Object.entries(specials).filter(([, info]) => info.kind === kind);
+    const wantedSlots = new Set(wanted.map(([slot]) => slot));
+
+    for (const [slot, el] of existing.entries()) {
+      if (!wantedSlots.has(slot)) el.remove();
+    }
+
+    for (const [slot, info] of wanted) {
+      const style = resolveSpecialLayerCss(kind, info.assetId);
+      if (!style) {
+        const old = existing.get(slot);
+        if (old) old.remove();
+        continue;
+      }
+      let el = existing.get(slot);
+      if (!el) {
+        el = document.createElement('div');
+        el.dataset.slot = slot;
+        layer.appendChild(el);
+      }
+      el.className = `special-slot ${kind} pos-${info.pos || 'center'}`;
+      el.style.backgroundImage = style.backgroundImage;
+      el.style.backgroundColor = style.backgroundColor;
+      el.style.backgroundSize = style.backgroundSize;
+      el.style.backgroundPosition = info.pos === 'left'
+        ? 'left center'
+        : info.pos === 'right' ? 'right center' : 'center center';
+      const scale = Number(info.scale) || 1;
+      el.style.transform = Math.abs(scale - 1) > 0.001 ? `scale(${scale})` : 'none';
+      el.style.zIndex = String(Math.round((Number(info.depth) || 0) * 10));
+    }
+  }
 }
 
 function renderStage(state, currentNode) {
@@ -1959,6 +2431,7 @@ function renderStage(state, currentNode) {
     });
   });
 
+  renderSpecialLayers(state);
   bgmManager.syncState(state.bgm);
 
   const banner = $('banner-overlay');
@@ -2003,11 +2476,65 @@ function renderStage(state, currentNode) {
 // ==========================================
 // 连续推进 / 回退
 // ==========================================
+function collectMoviesBetween(fromAstIdx, toAstIdx) {
+  const movies = [];
+  for (let i = fromAstIdx + 1; i < toAstIdx; i++) {
+    if (app.ast[i] && app.ast[i].type === 'movie') {
+      movies.push({ node: app.ast[i], astIdx: i });
+    }
+  }
+  return movies;
+}
+
+function movieEntryKey(entry) {
+  return `${app.warId}:${app.currentQuestIdx}:${entry.astIdx}:${entry.node.name}`;
+}
+
+function playMovieEntries(entries, index, onDone) {
+  const entry = entries[index];
+  if (!entry) {
+    onDone();
+    return;
+  }
+  const stateAtMovie = computeStateAt(entry.astIdx);
+  bgmManager.syncState(stateAtMovie.bgm);
+  const key = movieEntryKey(entry);
+  app.moviePlayer.play(entry.node, key, () => {
+    if (index + 1 < entries.length) {
+      playMovieEntries(entries, index + 1, onDone);
+    } else {
+      onDone();
+    }
+  });
+}
+
+async function advanceToNextQuestAfterEnd() {
+  const finishedQuest = app.quests[app.currentQuestIdx];
+  if (finishedQuest) {
+    app.completedQuestIds.add(finishedQuest.id);
+  }
+  const keepAuto = Boolean(app.autoTimer);
+  await loadQuest(app.currentQuestIdx + 1, {
+    startStep: 0,
+    keepAuto,
+    showSectionCard: true,
+    direction: 1
+  });
+}
+
 async function nextStep(fromAuto = false) {
   bgmManager.unlockOnGesture();
   if (app.isTransitioning) return;
 
-  const curNode = app.ast[app.stopIndices[app.stepPtr]];
+  if (app.moviePlayer && app.moviePlayer.isActive()) {
+    // 自动播放不抢跑动画；手动点击、空格或“下一句”才触发跳过。
+    if (fromAuto) return;
+    app.moviePlayer.skip();
+    return;
+  }
+
+  const currentAstIdx = app.stopIndices[app.stepPtr];
+  const curNode = app.ast[currentAstIdx];
   if (curNode && curNode.type === 'chapter_end') {
     if (app.continuousMode && curNode.nextWarId) {
       await loadWar(curNode.nextWarId, {
@@ -2021,23 +2548,33 @@ async function nextStep(fromAuto = false) {
     return;
   }
 
-  if (app.stepPtr < app.stopIndices.length - 1) {
+  const hasNextStop = app.stepPtr < app.stopIndices.length - 1;
+  const nextBoundaryAstIdx = hasNextStop ? app.stopIndices[app.stepPtr + 1] : app.ast.length;
+  const movies = collectMoviesBetween(currentAstIdx, nextBoundaryAstIdx)
+    .filter((entry) => hasNextStop || !app.playedMovieKeys.has(movieEntryKey(entry)));
+  if (movies.length > 0) {
+    // 过场动画不额外占用“句子”编号，以免破坏旧存档的 stepPtr 兼容性。
+    // 播完（或跳过）后再推进到下一个文本节点。
+    playMovieEntries(movies, 0, () => {
+      for (const entry of movies) app.playedMovieKeys.add(movieEntryKey(entry));
+      if (app.stepPtr < app.stopIndices.length - 1) {
+        goToStep(app.stepPtr + 1);
+      } else if (app.continuousMode && app.currentQuestIdx < app.quests.length - 1) {
+        advanceToNextQuestAfterEnd();
+      } else if (fromAuto) {
+        stopAuto();
+      }
+    });
+    return;
+  }
+
+  if (hasNextStop) {
     goToStep(app.stepPtr + 1);
     return;
   }
 
   if (app.continuousMode && app.currentQuestIdx < app.quests.length - 1) {
-    const finishedQuest = app.quests[app.currentQuestIdx];
-    if (finishedQuest) {
-      app.completedQuestIds.add(finishedQuest.id);
-    }
-    const keepAuto = Boolean(app.autoTimer);
-    await loadQuest(app.currentQuestIdx + 1, {
-      startStep: 0,
-      keepAuto,
-      showSectionCard: true,
-      direction: 1
-    });
+    await advanceToNextQuestAfterEnd();
     return;
   }
 
@@ -2399,10 +2936,7 @@ function renderChapterProgressView() {
 
     card.querySelector('button').addEventListener('click', () => {
       $('saves-backdrop').style.display = 'none';
-      loadWar(p.warId, {
-        startQuestIdx: p.lastQuestIdx || 0,
-        startStepPtr: p.lastStepPtr || 0
-      });
+      loadWar(p.warId, getResumeStartInfo(p.warId, p));
     });
 
     container.appendChild(card);
@@ -2505,7 +3039,7 @@ function renderDownloadManager() {
       : '';
 
     const metaText = entry
-      ? `✅ 已离线 · ${entry.questCount} 节 / ${entry.scriptCount} 剧本 · 背景 ${entry.counts?.backs ?? 0} · 立绘 ${entry.counts?.charas ?? 0} · BGM ${entry.counts?.bgms ?? 0}${readTag}`
+      ? `✅ 已离线 · ${entry.questCount} 节 / ${entry.scriptCount} 剧本 · 背景 ${entry.counts?.backs ?? 0} · 立绘 ${entry.counts?.charas ?? 0} · 特殊图层 ${entry.counts?.images ?? 0} · 动画 ${entry.counts?.movies ?? 0} · BGM ${entry.counts?.bgms ?? 0}${readTag}`
       : (isQueued ? '🕒 已加入批量下载队列，等待下载…' : `未下载到本地${ch.age ? ` · ${ch.age}` : ''}${readTag}`);
 
     card.innerHTML = `
@@ -2535,19 +3069,18 @@ function renderDownloadManager() {
     playBtn.addEventListener('click', () => {
       $('dm-backdrop').style.display = 'none';
       const rp = localIndex.readingProgress[String(ch.id)];
+      const startInfo = getResumeStartInfo(ch.id, rp);
       if (app.isTitleVisible) {
         startGameFromTitle(
           ch.id,
-          rp ? (rp.lastQuestIdx || 0) : 0,
-          rp ? (rp.lastStepPtr || 0) : 0,
-          `已进入：${ch.longName || ch.name || `war ${ch.id}`}`
+          startInfo.startQuestIdx,
+          startInfo.startStepPtr,
+          `已进入：${ch.longName || ch.name || `war ${ch.id}`}`,
+          startInfo
         );
         return;
       }
-      loadWar(ch.id, {
-        startQuestIdx: rp ? (rp.lastQuestIdx || 0) : 0,
-        startStepPtr: rp ? (rp.lastStepPtr || 0) : 0
-      });
+      loadWar(ch.id, startInfo);
     });
     actions.appendChild(playBtn);
 
@@ -2813,6 +3346,7 @@ function setTitleBusy(busy, notice = '', tone = 'info') {
 
 function showTitleScreen() {
   stopAuto();
+  if (app.moviePlayer && app.moviePlayer.isActive()) app.moviePlayer.stop();
   bgmManager.syncState(null);
   titleBusy = false;
   titleNotice = '';
@@ -2835,7 +3369,7 @@ function hideTitleScreen() {
   setGameUiInert(false);
 }
 
-async function startGameFromTitle(warId, startQuestIdx = 0, startStepPtr = 0, successText = '') {
+async function startGameFromTitle(warId, startQuestIdx = 0, startStepPtr = 0, successText = '', startOptions = {}) {
   if (app.isTransitioning || !app.isTitleVisible) return;
   bgmManager.unlockOnGesture();
   const chapter = localIndex.warCatalog.find((item) => Number(item.id) === Number(warId));
@@ -2850,7 +3384,12 @@ async function startGameFromTitle(warId, startQuestIdx = 0, startStepPtr = 0, su
   app.lastRenderedState = null;
   lastAutoSaveError = '';
 
-  const ok = await loadWar(warId, { startQuestIdx, startStepPtr, keepAuto: false });
+  const ok = await loadWar(warId, {
+    ...startOptions,
+    startQuestIdx,
+    startStepPtr,
+    keepAuto: false
+  });
   if (ok && app.currentQuestIdx >= 0) {
     // loadWar 在加载完成后已经写入自动存档，这里只检查写入状态。
     const autoSaveOk = desktop ? !lastAutoSaveError : true;
@@ -2934,11 +3473,14 @@ function openChapterPicker() {
       const warId = Number(btn.dataset.warId);
       const resume = btn.dataset.chapterAction === 'resume';
       const progress = localIndex.readingProgress[String(warId)];
+      const startInfo = resume ? getResumeStartInfo(warId, progress) : { startQuestIdx: 0, startStepPtr: 0 };
       $('modal-backdrop').style.display = 'none';
       startGameFromTitle(
         warId,
-        resume ? (progress && progress.lastQuestIdx) || 0 : 0,
-        resume ? (progress && progress.lastStepPtr) || 0 : 0
+        startInfo.startQuestIdx,
+        startInfo.startStepPtr,
+        '',
+        startInfo
       );
     });
   });
@@ -2965,10 +3507,7 @@ $('btn-load-war').addEventListener('click', () => {
   const custom = $('custom-war').value.trim();
   const warId = Number(custom || $('war-select').value);
   const rp = localIndex.readingProgress[String(warId)];
-  loadWar(warId, {
-    startQuestIdx: rp ? (rp.lastQuestIdx || 0) : 0,
-    startStepPtr: rp ? (rp.lastStepPtr || 0) : 0
-  });
+  loadWar(warId, getResumeStartInfo(warId, rp));
 });
 
 $('master-name').addEventListener('change', (e) => {
@@ -3264,11 +3803,11 @@ function shortSha(sha) {
 
 function formatBuildVersion(version, sha) {
   const short = shortSha(sha);
-  return `v${version || '2.5.1'}${short ? ` (${short})` : ''}`;
+  return `v${version || '2.6.0'}${short ? ` (${short})` : ''}`;
 }
 
 function applyVersionInfo(cfg) {
-  const version = (cfg && cfg.currentVersion) || '2.5.1';
+  const version = (cfg && cfg.currentVersion) || '2.6.0';
   const sha = cfg && (cfg.currentSha || cfg.installedSha || cfg.bundledSha);
   const label = formatBuildVersion(version, sha);
   const footer = $('title-version');

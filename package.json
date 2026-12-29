@@ -1,7 +1,7 @@
 {
   "name": "fgo-vn-desktop",
-  "version": "2.5.1",
-  "description": "FGO 剧情视觉小说离线桌面客户端 v2.5.1（修复章节目录自动刷新并过滤章节占位项）",
+  "version": "2.6.0",
+  "description": "FGO 剧情视觉小说离线桌面客户端 v2.6.0（支持特殊背景/CG 图层与剧情过场动画播放、离线保存）",
   "main": "src/main/main.js",
   "scripts": {
     "start": "electron .",

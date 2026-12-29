@@ -13,6 +13,8 @@ function extractScriptAssets(rawText) {
   const backs = new Set();
   const charas = new Set();
   const bgms = new Set();
+  const images = new Set();
+  const movies = new Set();
 
   const regex = /\[([^\]]+)\]/g;
   let match;
@@ -41,10 +43,25 @@ function extractScriptAssets(rawText) {
       if (track && track.toLowerCase() !== 'stop') {
         bgms.add(track);
       }
+    } else if (cmd === 'sceneSet' && args.length >= 2) {
+      const sceneId = args[1].trim();
+      if (sceneId && sceneId !== '10000' && sceneId !== '10001' && /^[A-Za-z0-9_.-]+$/.test(sceneId)) {
+        backs.add(sceneId);
+      }
+    } else if (cmd === 'imageSet' && args.length >= 2) {
+      const imageName = args[1].trim();
+      if (imageName && /^[A-Za-z0-9_.-]+$/.test(imageName)) {
+        images.add(imageName);
+      }
+    } else if ((cmd === 'movie' || cmd === 'criMovie') && args[0]) {
+      const movieName = args[0].trim();
+      if (movieName && /^[A-Za-z0-9_.-]+$/.test(movieName)) {
+        movies.add(movieName);
+      }
     }
   }
 
-  return { backs, charas, bgms };
+  return { backs, charas, bgms, images, movies };
 }
 
 function classifyWarEntry(war) {
@@ -336,6 +353,8 @@ class ChapterDownloader {
       const allBacks = new Set();
       const allCharas = new Set();
       const allBgms = new Set();
+      const allImages = new Set();
+      const allMovies = new Set();
 
       emit({
         phase: 'scripts',
@@ -357,6 +376,8 @@ class ChapterDownloader {
             deps.backs.forEach((b) => allBacks.add(b));
             deps.charas.forEach((c) => allCharas.add(c));
             deps.bgms.forEach((m) => allBgms.add(m));
+            deps.images.forEach((img) => allImages.add(img));
+            deps.movies.forEach((movie) => allMovies.add(movie));
           }
         }
         return res;
@@ -407,6 +428,46 @@ class ChapterDownloader {
         });
       }
 
+      for (const imageName of allImages) {
+        const imageRelPath = `assets/Image/${imageName}/${imageName}.png`;
+        const urls = [
+          `${ASSET_CN}/Image/${imageName}/${imageName}.png`,
+          `${ASSET_JP}/Image/${imageName}/${imageName}.png`
+        ];
+
+        // imageSet 的 back* / 纯数字名称允许回退到 Back/ 目录。
+        // 回退内容也保存到 Image 路径，渲染器优先读取本地 Image，离线时无需再探测远端。
+        let fallbackBackId = null;
+        if (/^back/i.test(imageName)) {
+          fallbackBackId = imageName;
+        } else if (/^\d+$/.test(imageName)) {
+          fallbackBackId = `back${imageName}`;
+        }
+        if (fallbackBackId) {
+          urls.push(
+            `${ASSET_CN}/Back/${fallbackBackId}.png`,
+            `${ASSET_JP}/Back/${fallbackBackId}.png`
+          );
+        }
+
+        assetJobs.push({
+          label: `特殊图层 ${imageName}`,
+          relPath: imageRelPath,
+          urls
+        });
+      }
+
+      for (const movieName of allMovies) {
+        assetJobs.push({
+          label: `剧情动画 ${movieName}`,
+          relPath: `assets/Movie/${movieName}.mp4`,
+          urls: [
+            `${ASSET_CN}/Movie/${movieName}.mp4`,
+            `${ASSET_JP}/Movie/${movieName}.mp4`
+          ]
+        });
+      }
+
       for (const rawTrack of allBgms) {
         const upperKey = rawTrack.toUpperCase();
         const meta = bgmMap.get(upperKey);
@@ -433,7 +494,7 @@ class ChapterDownloader {
 
       emit({
         phase: 'assets',
-        message: `发现 ${allBacks.size} 张背景、${allCharas.size} 套立绘、${allBgms.size} 首 BGM，开始离线保存...`,
+        message: `发现 ${allBacks.size} 张背景、${allCharas.size} 套立绘、${allImages.size} 个特殊图层、${allMovies.size} 段动画、${allBgms.size} 首 BGM，开始离线保存...`,
         current: 0,
         total: assetJobs.length,
         percent: 20
@@ -487,6 +548,8 @@ class ChapterDownloader {
         counts: {
           backs: allBacks.size,
           charas: allCharas.size,
+          images: allImages.size,
+          movies: allMovies.size,
           bgms: allBgms.size,
           failed: scriptsFailed + assetsFailed
         },
