@@ -5,11 +5,13 @@ import type { CharacterView, StageLayerView } from "../adv/executor";
 import type { PreparedCustomPackage } from "../lib/storyPreparation";
 import type { StoryLaunch } from "../types";
 import { stageCoordinateToViewport, stageRatioToViewport } from "../lib/stageCoordinates";
-import { resolveCharacterFigurePlacement, resolveCharacterAlphaContentRect, resolveCharacterCenterCorrection, resolveCharacterCanvasSize, resolveCharacterBodyHeight, resolveCharacterFaceRegion, type CharacterCenterCorrection } from "../lib/characterFigure";
+import { resolveCharacterFigurePlacement, resolveCharacterAlphaContentRect, resolveCharacterCenterCorrection, resolveCharacterCanvasSize, resolveCharacterBodyHeight, resolveCharacterFaceRegion, resolveCharacterFaceAlignment, type CharacterCenterCorrection, type CharacterFaceAlignment } from "../lib/characterFigure";
 import { figureResourceCandidates } from "../adv/resources";
 import softMaskTexture from "../adv/assets/soft-mask.svg";
 const FIGURE_CANVAS_SIZE = 1024;
 const ZERO_CHARACTER_CENTER_CORRECTION: CharacterCenterCorrection = { x: 0, y: 0 };
+const ZERO_CHARACTER_FACE_ALIGNMENT: CharacterFaceAlignment = { dx: 0, dy: 0 };
+const characterFaceAlignmentCache = new Map<string, CharacterFaceAlignment>();
 const defaultCharacterX = { left: -256, center: 0, right: 256 };
 const stageLayerAssetId = (layer: StageLayerView) => layer.id;
 function loadBrowserImage(url: string) {
@@ -78,6 +80,61 @@ function resolveImageCharacterCenterCorrection(
     // A cross-origin image without CORS headers can be drawn but not inspected.
     return fallback;
   }
+}
+
+function getCharacterFaceAlignment(
+  merged: HTMLImageElement,
+  cacheKey: string,
+  metadata: NonNullable<Awaited<ReturnType<typeof getCharacterFigureMetadata>>>,
+  faceRegion: { sourceX: number; sourceY: number; width: number; height: number },
+): CharacterFaceAlignment {
+  const cached = characterFaceAlignmentCache.get(cacheKey);
+  if (cached) return cached;
+  let result = ZERO_CHARACTER_FACE_ALIGNMENT;
+  try {
+    const range = Math.max(16, Math.round(faceRegion.width / 16));
+    const baseX = metadata.faceX - range;
+    const baseY = metadata.faceY - range;
+    const baseWidth = faceRegion.width + range * 2;
+    const baseHeight = faceRegion.height + range * 2;
+    if (
+      baseX < 0 || baseY < 0
+      || baseX + baseWidth > merged.naturalWidth || baseY + baseHeight > merged.naturalHeight
+      || faceRegion.sourceX < 0 || faceRegion.sourceY < 0
+      || faceRegion.sourceX + faceRegion.width > merged.naturalWidth
+      || faceRegion.sourceY + faceRegion.height > merged.naturalHeight
+    ) {
+      characterFaceAlignmentCache.set(cacheKey, result);
+      return result;
+    }
+    const readPixels = (sx: number, sy: number, width: number, height: number) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      if (!context) return null;
+      context.drawImage(merged, sx, sy, width, height, 0, 0, width, height);
+      return context.getImageData(0, 0, width, height).data;
+    };
+    const cell = readPixels(faceRegion.sourceX, faceRegion.sourceY, faceRegion.width, faceRegion.height);
+    const base = readPixels(baseX, baseY, baseWidth, baseHeight);
+    if (cell && base) {
+      result = resolveCharacterFaceAlignment(
+        cell,
+        base,
+        faceRegion.width,
+        faceRegion.height,
+        baseWidth,
+        baseHeight,
+        range,
+      );
+    }
+  } catch {
+    // Cross-origin bitmaps without readable pixels keep the metadata placement.
+    result = ZERO_CHARACTER_FACE_ALIGNMENT;
+  }
+  characterFaceAlignmentCache.set(cacheKey, result);
+  return result;
 }
 
 function AtlasCharacterFigure({
@@ -167,14 +224,17 @@ function AtlasCharacterFigure({
         face.sourceX + face.width <= merged.naturalWidth &&
         face.sourceY + face.height <= merged.naturalHeight
       ) {
+        const referenceFace = resolveCharacterFaceRegion(1, figureHeight, metadata) || face;
+        const cacheKey = `${merged.src}|${metadata.faceX}|${metadata.faceY}|${figureWidth}|${figureHeight}|${referenceFace.width}x${referenceFace.height}`;
+        const faceAlignment = getCharacterFaceAlignment(merged, cacheKey, metadata, referenceFace);
         context.drawImage(
           merged,
           face.sourceX,
           face.sourceY,
           face.width,
           face.height,
-          figureLeft + metadata.faceX,
-          figureTop + metadata.faceY,
+          figureLeft + metadata.faceX + faceAlignment.dx,
+          figureTop + metadata.faceY + faceAlignment.dy,
           face.width,
           face.height,
         );

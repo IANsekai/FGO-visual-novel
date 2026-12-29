@@ -8,6 +8,7 @@ import {
   resolveCharacterCanvasSize,
   resolveCharacterBodyHeight,
   resolveCharacterFaceRegion,
+  resolveCharacterFaceAlignment,
 } from "./characterFigure";
 
 const metadata: CharacterFigureMetadata = {
@@ -20,6 +21,54 @@ const metadata: CharacterFigureMetadata = {
 };
 
 describe("character figure helpers", () => {
+  it("detects a shifted face cell and leaves aligned cells alone", () => {
+    const baseWidth = 48;
+    const baseHeight = 48;
+    const cellWidth = 24;
+    const cellHeight = 24;
+    const range = 8;
+    const base = new Uint8ClampedArray(baseWidth * baseHeight * 4);
+    for (let y = 0; y < baseHeight; y += 1) {
+      for (let x = 0; x < baseWidth; x += 1) {
+        const index = (y * baseWidth + x) * 4;
+        const value = (x * 37 + y * 73 + ((x * x + y * 3) % 29) * 11) % 256;
+        base[index] = value;
+        base[index + 1] = (value * 3) % 256;
+        base[index + 2] = (value * 7) % 256;
+        base[index + 3] = 255;
+      }
+    }
+    const cropCell = (offsetX: number, offsetY: number) => {
+      const cell = new Uint8ClampedArray(cellWidth * cellHeight * 4);
+      for (let y = 0; y < cellHeight; y += 1) {
+        for (let x = 0; x < cellWidth; x += 1) {
+          const source = ((offsetY + y) * baseWidth + offsetX + x) * 4;
+          const target = (y * cellWidth + x) * 4;
+          cell.set(base.subarray(source, source + 4), target);
+        }
+      }
+      return cell;
+    };
+    expect(resolveCharacterFaceAlignment(
+      cropCell(range - 3, range + 2),
+      base,
+      cellWidth,
+      cellHeight,
+      baseWidth,
+      baseHeight,
+      range,
+    )).toEqual({ dx: -3, dy: 2 });
+    expect(resolveCharacterFaceAlignment(
+      cropCell(range, range),
+      base,
+      cellWidth,
+      cellHeight,
+      baseWidth,
+      baseHeight,
+      range,
+    )).toEqual({ dx: 0, dy: 0 });
+  });
+
   it("aligns the bitmap with Atlas metadata without recentering transparent margins", () => {
     const placement = resolveCharacterFigurePlacement(1024, 1024, metadata);
     expect(placement).toEqual({ canvasSize: 1024, left: -10, top: 72 });

@@ -25,6 +25,85 @@ export interface CharacterCenterCorrection {
   y: number;
 }
 
+export interface CharacterFaceAlignment {
+  dx: number;
+  dy: number;
+}
+
+const ZERO_FACE_ALIGNMENT: CharacterFaceAlignment = { dx: 0, dy: 0 };
+
+/**
+ * Some merged Atlas sheets contain face cells that were extracted a few pixels
+ * away from the body bitmap (for example CN 1098257910 is 10px left / 2px up).
+ * Compare a face cell against the body region around its metadata position and
+ * return the shift only when it clearly improves the match. The caller passes
+ * `base` cropped as (faceX - range, faceY - range, cellWidth + 2*range, ...).
+ */
+export function resolveCharacterFaceAlignment(
+  cell: ArrayLike<number>,
+  base: ArrayLike<number>,
+  cellWidth: number,
+  cellHeight: number,
+  baseWidth: number,
+  baseHeight: number,
+  range: number,
+): CharacterFaceAlignment {
+  if (
+    cellWidth <= 0 || cellHeight <= 0 || range < 2
+    || baseWidth < cellWidth + range * 2 || baseHeight < cellHeight + range * 2
+  ) {
+    return ZERO_FACE_ALIGNMENT;
+  }
+  const pixelCount = cellWidth * cellHeight;
+  if (cell.length < pixelCount * 4 || base.length < baseWidth * baseHeight * 4) {
+    return ZERO_FACE_ALIGNMENT;
+  }
+  const luminance = (data: ArrayLike<number>, index: number) => (
+    data[index] * 299 + data[index + 1] * 587 + data[index + 2] * 114
+  ) / 1000;
+  const errorAt = (dx: number, dy: number, step: number) => {
+    const baseX = range + dx;
+    const baseY = range + dy;
+    if (baseX < 0 || baseY < 0 || baseX + cellWidth > baseWidth || baseY + cellHeight > baseHeight) {
+      return Number.POSITIVE_INFINITY;
+    }
+    let total = 0;
+    let count = 0;
+    for (let y = 0; y < cellHeight; y += step) {
+      const cellRow = y * cellWidth * 4;
+      const baseRow = ((baseY + y) * baseWidth + baseX) * 4;
+      for (let x = 0; x < cellWidth; x += step) {
+        total += Math.abs(luminance(cell, cellRow + x * 4) - luminance(base, baseRow + x * 4));
+        count += 1;
+      }
+    }
+    return count > 0 ? total / count : Number.POSITIVE_INFINITY;
+  };
+
+  let best = { error: Number.POSITIVE_INFINITY, dx: 0, dy: 0 };
+  // Coarse search (2px translation steps, every 4th pixel) followed by a
+  // 1px local refinement. Reading only two small crops keeps this in the
+  // low-millisecond range for a 256px face sheet.
+  for (let dy = -range; dy <= range; dy += 2) {
+    for (let dx = -range; dx <= range; dx += 2) {
+      const error = errorAt(dx, dy, 4);
+      if (error < best.error) best = { error, dx, dy };
+    }
+  }
+  const coarse = best;
+  if (!Number.isFinite(coarse.error)) return ZERO_FACE_ALIGNMENT;
+  for (let dy = coarse.dy - 2; dy <= coarse.dy + 2; dy += 1) {
+    for (let dx = coarse.dx - 2; dx <= coarse.dx + 2; dx += 1) {
+      const error = errorAt(dx, dy, 1);
+      if (error < best.error) best = { error, dx, dy };
+    }
+  }
+  const baseline = errorAt(0, 0, 1);
+  if (!Number.isFinite(best.error) || !Number.isFinite(baseline)) return ZERO_FACE_ALIGNMENT;
+  const clearlyBetter = best.error < baseline * 0.55 && best.error < 20;
+  return clearlyBetter ? { dx: best.dx, dy: best.dy } : ZERO_FACE_ALIGNMENT;
+}
+
 /**
  * Finds the smallest rectangle containing pixels whose alpha channel is above
  * the supplied threshold. Pixels with RGB data but zero alpha are ignored.
