@@ -477,7 +477,40 @@ function openReader(options: OpenReaderOptions) {
   shadow.appendChild(mount);
   currentHost = host;
   currentRoot = createRoot(mount);
+  void ensureReaderFont();
   currentRoot.render(<ReaderRoot options={options} />);
+}
+
+let readerFontPromise: Promise<FontFace | null> | null = null;
+
+/**
+ * The bundled Noto Serif SC Medium is shared by the reader's dialogue,
+ * choice and speaker-name typography. Register it on the document font set
+ * (FontFace works for shadow-root descendants too) and resolve the URL at
+ * runtime so the engine works from both app.asar and the override directory.
+ */
+function ensureReaderFont(): Promise<FontFace | null> {
+  if (readerFontPromise) return readerFontPromise;
+  if (typeof FontFace === "undefined" || !document.fonts) {
+    readerFontPromise = Promise.resolve(null);
+    return readerFontPromise;
+  }
+  const fontUrl = new URL("./assets/fonts/NotoSerifSC-Medium.woff2", document.baseURI).href;
+  readerFontPromise = new FontFace("FGO Serif SC", `url("${fontUrl}")`, {
+    weight: "500",
+    style: "normal",
+    display: "swap",
+  })
+    .load()
+    .then((face) => {
+      document.fonts.add(face);
+      return face;
+    })
+    .catch(() => {
+      readerFontPromise = null;
+      return null;
+    });
+  return readerFontPromise;
 }
 
 declare global {

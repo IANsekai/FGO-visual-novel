@@ -43,3 +43,11 @@ This project is not affiliated with TYPE-MOON, Lasengle, Aniplex, Atlas
 Academy or the FGO_Reader author. Game assets are not included in the source
 distribution and are downloaded from their respective public sources by the
 user.
+
+## Reader typography
+
+The embedded reader bundles **Noto Serif SC Medium** (Noto Serif CJK SC),
+provided by Google / Adobe under the SIL Open Font License 1.1. The bundled
+font is used for the choice bars, dialogue text and speaker plate. Its
+license text is included alongside the renderer asset at
+`src/renderer/assets/fonts/OFL.txt`.
