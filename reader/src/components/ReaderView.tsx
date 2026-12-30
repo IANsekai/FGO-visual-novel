@@ -122,6 +122,7 @@ interface ReaderViewProps {
   story: StoryLaunch;
   prepared: PreparedStory;
   nextStory: StoryLaunch | null;
+  autoContinue?: boolean;
   audioContinuations?: AudioContinuationPool;
   bgmSession?: BgmPlaybackSession;
   gameState?: GameStateProvider;
@@ -265,6 +266,7 @@ export function ReaderView({
   story,
   prepared,
   nextStory,
+  autoContinue,
   onNext,
   onExit,
   onOpenSaves,
@@ -347,6 +349,7 @@ export function ReaderView({
   });
   const phase = snapshot.phase;
   const completed = phase === "ended";
+  const autoContinuing = Boolean(autoContinue && nextStory && completed);
   const currentMessage = snapshot.message;
   const currentChoice = snapshot.choice;
   const currentMessageRecord = useMemo(
@@ -958,6 +961,14 @@ export function ReaderView({
       createLastObservation({ ...story, choiceTrail }, snapshot.position),
     );
   }, [choiceTrail, completed, nextStory, snapshot.position, story]);
+
+  useEffect(() => {
+    if (!autoContinuing || panel !== "none" || !windowFocused) return;
+    // Leave the fade/ending beat intact, then enter the next script or
+    // section without requiring the completion-screen button.
+    const timer = window.setTimeout(() => onNext(), 650);
+    return () => window.clearTimeout(timer);
+  }, [autoContinuing, onNext, panel, windowFocused]);
 
   useEffect(() => {
     setBackgroundFailed(false);
@@ -2113,7 +2124,7 @@ export function ReaderView({
           </div>
         )}
 
-        {completed && (
+        {completed && !autoContinuing && (
           <div className="completion-panel" onClick={(event) => event.stopPropagation()}>
             <div className="completion-orbit"><span /><i>END</i></div>
             <small>OBSERVATION COMPLETE</small>

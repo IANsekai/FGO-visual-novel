@@ -65,6 +65,8 @@ export interface OpenReaderOptions {
   start?: ReaderStartPosition;
   /** Best-effort mapping for saves written by the old stop-index engine. */
   legacyStepPtr?: number;
+  /** Automatically advance to the next script/section when a script ends. */
+  autoContinue?: boolean;
   nextSectionTitle?: string;
   onExit: () => void;
   onOpenSaves?: () => void;
@@ -351,6 +353,7 @@ function ReaderRoot({ options }: { options: OpenReaderOptions }) {
       story={story}
       prepared={prepared}
       nextStory={nextStory}
+      autoContinue={options.autoContinue}
       onNext={onNext}
       onExit={options.onExit}
       onOpenSaves={options.onOpenSaves}

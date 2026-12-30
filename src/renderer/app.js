@@ -2210,6 +2210,7 @@ async function launchReaderEngineForQuest(questIdx, options = {}) {
           }
         : undefined,
       legacyStepPtr: engineLegacyStepPtr,
+      autoContinue: Boolean(app.continuousMode),
       nextSectionTitle: nextQuest ? getQuestCatalogLabel(nextQuest, questIdx + 1) : undefined,
       onExit: () => { void handleReaderEngineExit(); },
       onOpenSaves: () => { void openReaderEngineSaveManager(); },
