@@ -114,6 +114,7 @@ import {
 import type {
   Bookmark as ReaderBookmark,
   ChoiceTrail,
+  ReaderBacklogEntry,
   ReaderSettings,
   StoryLaunch,
 } from "../types";
@@ -122,6 +123,8 @@ interface ReaderViewProps {
   story: StoryLaunch;
   prepared: PreparedStory;
   nextStory: StoryLaunch | null;
+  previousLog?: ReaderBacklogEntry[];
+  onLog?: (entries: ReaderBacklogEntry[]) => void;
   autoContinue?: boolean;
   audioContinuations?: AudioContinuationPool;
   bgmSession?: BgmPlaybackSession;
@@ -266,6 +269,8 @@ export function ReaderView({
   story,
   prepared,
   nextStory,
+  previousLog,
+  onLog,
   autoContinue,
   onNext,
   onExit,
@@ -393,6 +398,10 @@ export function ReaderView({
     snapshot.messageTotal,
     snapshot.position,
   ]);
+
+  useEffect(() => {
+    onLog?.(snapshot.log);
+  }, [onLog, snapshot.log]);
 
   // Audio intents route through the S-A channel model (BGM keeps useBgm).
   useEffect(() => {
@@ -1296,7 +1305,10 @@ export function ReaderView({
     oneShotTranslationControllerRef.current?.abort();
   }, []);
 
-  const logEntries = snapshot.log;
+  const logEntries: ReaderBacklogEntry[] = [
+    ...(previousLog ?? []),
+    ...snapshot.log.map((entry) => ({ ...entry, historical: false })),
+  ];
 
   const stageStyle = {
     "--stage-background": currentBackground ? `url("${currentBackground}")` : "none",
@@ -1579,10 +1591,13 @@ export function ReaderView({
                   text: entry.text,
                 };
                 const entryTranslated = translatedMode && translation.stepTranslated(step);
+                const historical = Boolean(entry.historical);
                 return (
                   <button
                     key={`${entry.key}-${index}`}
-                    onClick={() => { stopPlayback(); jumpToMessage(entry.key); setPanel("none"); }}
+                    disabled={historical}
+                    title={historical ? "之前的记录（仅查看）" : undefined}
+                    onClick={historical ? undefined : () => { stopPlayback(); jumpToMessage(entry.key); setPanel("none"); }}
                   >
                     <span>{String(index + 1).padStart(3, "0")}</span>
                     <div>

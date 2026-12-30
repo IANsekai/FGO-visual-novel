@@ -1163,7 +1163,8 @@ const app = {
   readerEngineActive: false,
   readerEngineProgress: null,
   readerSaveTimer: null,
-  readerScriptCache: new Map()
+  readerScriptCache: new Map(),
+  readerBacklogKey: ''
 };
 
 function resolveMovieSources(name) {
@@ -2210,6 +2211,7 @@ async function launchReaderEngineForQuest(questIdx, options = {}) {
           }
         : undefined,
       legacyStepPtr: engineLegacyStepPtr,
+      backlogKey: app.readerBacklogKey || String(app.warId),
       autoContinue: Boolean(app.continuousMode),
       nextSectionTitle: nextQuest ? getQuestCatalogLabel(nextQuest, questIdx + 1) : undefined,
       onExit: () => { void handleReaderEngineExit(); },
@@ -4516,6 +4518,7 @@ async function startGameFromTitle(warId, startQuestIdx = 0, startStepPtr = 0, su
   app.stopIndices = [];
   app.stepPtr = -1;
   app.sessionBacklog = [];
+  app.readerBacklogKey = `${warId}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`;
   app.lastRenderedState = null;
   lastAutoSaveError = '';
 

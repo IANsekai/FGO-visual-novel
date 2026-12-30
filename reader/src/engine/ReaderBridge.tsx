@@ -8,7 +8,7 @@ import { ReaderView } from "../components/ReaderView";
 import { compileFgoScript } from "../lib/scriptParser";
 import { ScriptExecutor } from "../adv/executor";
 import type { ScriptProgram } from "../adv/instruction";
-import type { ChoiceTrail, Region, StoryLaunch } from "../types";
+import type { ChoiceTrail, ReaderBacklogEntry, Region, StoryLaunch } from "../types";
 import type { PreparedCustomPackage, PreparedStory } from "../lib/storyPreparation";
 import readerCss from "../styles.css?inline";
 
@@ -65,6 +65,8 @@ export interface OpenReaderOptions {
   start?: ReaderStartPosition;
   /** Best-effort mapping for saves written by the old stop-index engine. */
   legacyStepPtr?: number;
+  /** Stable for one reading session so the backlog can span sections. */
+  backlogKey?: string;
   /** Automatically advance to the next script/section when a script ends. */
   autoContinue?: boolean;
   nextSectionTitle?: string;
@@ -189,6 +191,41 @@ function legacyReachableTrail(
   return null;
 }
 
+interface BacklogSession {
+  key: string;
+  order: string[];
+  logs: Map<string, ReaderBacklogEntry[]>;
+}
+
+let activeBacklogSession: BacklogSession | null = null;
+
+function getBacklogSession(key: string) {
+  if (!activeBacklogSession || activeBacklogSession.key !== key) {
+    activeBacklogSession = { key, order: [], logs: new Map() };
+  }
+  return activeBacklogSession;
+}
+
+function readPriorBacklog(key: string, currentScriptId: string): ReaderBacklogEntry[] {
+  const session = getBacklogSession(key);
+  const entries: ReaderBacklogEntry[] = [];
+  for (const scriptId of session.order) {
+    if (scriptId === currentScriptId) continue;
+    for (const entry of session.logs.get(scriptId) ?? []) {
+      entries.push({ ...entry, historical: true });
+    }
+  }
+  return entries;
+}
+
+function rememberScriptLog(key: string, scriptId: string, entries: ReaderBacklogEntry[]) {
+  if (!scriptId) return;
+  const session = getBacklogSession(key);
+  if (entries.length === 0 && session.logs.has(scriptId)) return;
+  if (!session.logs.has(scriptId)) session.order.push(scriptId);
+  session.logs.set(scriptId, entries.map((entry) => ({ ...entry })));
+}
+
 function buildPlan(options: OpenReaderOptions): ReaderPlan {
   const maps = cleanMaps(options.assetUrls);
   const customPackage = prepareCustomPackage(maps, Boolean(options.offline));
@@ -266,6 +303,16 @@ function buildPlan(options: OpenReaderOptions): ReaderPlan {
 function ReaderRoot({ options }: { options: OpenReaderOptions }) {
   const plan = useMemo(() => buildPlan(options), [options]);
   const [scriptIndex, setScriptIndex] = useState(plan.initialScriptIndex);
+  const currentScriptId = options.scripts[scriptIndex]?.scriptId ?? "";
+  const backlogKey = options.backlogKey || "default";
+  const previousLog = useMemo(
+    () => readPriorBacklog(backlogKey, currentScriptId),
+    [backlogKey, currentScriptId],
+  );
+  const rememberLog = useCallback(
+    (entries: ReaderBacklogEntry[]) => rememberScriptLog(backlogKey, currentScriptId, entries),
+    [backlogKey, currentScriptId],
+  );
 
   const reportProgress = useCallback((progress: Omit<ReaderEngineProgress, "scriptIndex" | "scriptId">) => {
     const script = options.scripts[scriptIndex];
@@ -353,6 +400,8 @@ function ReaderRoot({ options }: { options: OpenReaderOptions }) {
       story={story}
       prepared={prepared}
       nextStory={nextStory}
+      previousLog={previousLog}
+      onLog={rememberLog}
       autoContinue={options.autoContinue}
       onNext={onNext}
       onExit={options.onExit}

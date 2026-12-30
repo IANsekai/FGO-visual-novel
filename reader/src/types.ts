@@ -123,6 +123,14 @@ export interface ChoiceDecision {
 /** Ordered decisions needed to reconstruct a branching story path. */
 export type ChoiceTrail = ChoiceDecision[];
 
+/** A dialogue entry shown in the reader backlog, optionally from an earlier script. */
+export interface ReaderBacklogEntry {
+  key: string;
+  speaker: string;
+  text: string;
+  historical?: boolean;
+}
+
 export interface ReaderSettings {
   textSpeed: number;
   bgmVolume: number;
