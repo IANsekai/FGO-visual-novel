@@ -134,7 +134,7 @@ export function StoryStage({ snapshot, region, customPackage, currentBackground,
     <InsertionAnimations snapshot={snapshot} region={region} customPackage={customPackage} />
     {snapshot.fade.alpha > 0 && <div className="transition-overlay" data-transition="fade" style={{ opacity: snapshot.fade.alpha, backgroundColor: snapshot.fade.color ?? "#000" }} />}
     {snapshot.mask.alpha > 0 && <div className="transition-overlay" data-transition="mask" style={{ opacity: snapshot.mask.alpha, backgroundColor: snapshot.mask.color ?? "#000" }} />}
-    {snapshot.wipe.alpha > 0 && <div className="transition-overlay" data-transition="wipe" data-wipe={snapshot.wipe.name} style={{ backgroundColor: snapshot.wipe.color ?? "#000", clipPath: wipeClip(snapshot.wipe) }} />}
+    {snapshot.wipe.alpha > 0 && <div className="transition-overlay" data-transition="wipe" data-wipe={snapshot.wipe.name} data-wipe-kind={snapshot.wipe.kind} style={{ backgroundColor: snapshot.wipe.color ?? "#000", clipPath: wipeClip(snapshot.wipe) }} />}
     {snapshot.flash.alpha > 0 && <div className="transition-overlay adv-flash" data-transition="flash" style={{ opacity: snapshot.flash.alpha, backgroundColor: snapshot.flash.color ?? "#fff" }} />}
     {snapshot.pictureFrame && snapshot.pictureFrameTop && <FrameImage name={snapshot.pictureFrame} region={region} top customPackage={customPackage} fullScreen={snapshot.fullScreen} />}
   </>;
