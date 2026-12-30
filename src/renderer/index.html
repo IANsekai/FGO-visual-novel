@@ -8,27 +8,14 @@
 </head>
 <body class="title-mode">
 
-<section id="title-screen" class="title-screen" aria-label="游戏标题画面">
-  <div class="title-scene" aria-hidden="true">
-    <div class="title-stars"></div>
-    <div class="title-planet">
-      <span class="title-planet-aura"></span>
-      <span class="title-planet-surface"></span>
-      <span class="title-planet-ring title-planet-ring-a"></span>
-      <span class="title-planet-ring title-planet-ring-b"></span>
-      <span class="title-planet-ring title-planet-ring-c"></span>
-    </div>
-    <div class="title-horizon"></div>
+<section id="title-screen" class="title-screen fgo-title" aria-label="游戏标题画面">
+  <div class="title-key-visual" aria-hidden="true">
+    <img src="./assets/title-key-visual.png" alt="" draggable="false">
   </div>
+  <div class="title-vignette" aria-hidden="true"></div>
 
-  <div class="title-copy">
-    <div class="title-kicker"><span>CHALDEA</span><i></i><span>OBSERVATION LOG</span></div>
-    <h1 class="title-logo" aria-label="Fate/Grand Order">
-      <span class="title-fate">Fate</span><span class="title-slash">/</span><span class="title-grand">Grand Order</span>
-    </h1>
-    <div class="title-cn-row"><span></span><strong>剧情视觉小说</strong><span></span></div>
-    <p class="title-tagline">全章节离线阅读 · 资源本地缓存 · 表情差分 · 原声 BGM</p>
-
+  <div class="title-controls">
+    <div id="title-hint" class="title-hint" aria-live="polite"></div>
     <nav class="title-menu" aria-label="游戏主菜单">
       <button id="btn-title-new" class="title-menu-btn title-menu-btn-primary" type="button">
         <span class="title-menu-index">01</span>
@@ -62,7 +49,6 @@
         <span class="title-menu-arrow" aria-hidden="true">›</span>
       </button>
     </nav>
-    <div id="title-hint" class="title-hint" aria-live="polite"></div>
   </div>
 
   <div class="title-footer" aria-hidden="true">
@@ -319,6 +305,7 @@
 </div>
 
 <script src="./reader/engine.js"></script>
+<script src="./chapter-banners.js"></script>
 <script src="./app.js"></script>
 </body>
 </html>
