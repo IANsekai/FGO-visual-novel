@@ -964,9 +964,10 @@ export function ReaderView({
 
   useEffect(() => {
     if (!autoContinuing || panel !== "none" || !windowFocused) return;
-    // Leave the fade/ending beat intact, then enter the next script or
-    // section without requiring the completion-screen button.
-    const timer = window.setTimeout(() => onNext(), 650);
+    // The script's own fade/ending beat has already finished. Advance on the
+    // next task so React can commit the completed frame without adding a
+    // noticeable empty-screen pause.
+    const timer = window.setTimeout(() => onNext(), 0);
     return () => window.clearTimeout(timer);
   }, [autoContinuing, onNext, panel, windowFocused]);
 
