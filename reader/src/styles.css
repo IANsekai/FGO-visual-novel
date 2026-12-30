@@ -3758,11 +3758,11 @@ html[data-runtime="android"] .custom-library-backdrop {
 }
 
 .transition-overlay {
-  position: absolute; z-index: 60; inset: 0; pointer-events: none;
+  position: absolute; z-index: 5; inset: 0; pointer-events: none;
 }
-/* Persistent filters belong to the stage: keep the reader's header and
-   dialogue box readable above them while the filter is active. */
-.transition-overlay[data-wipe-kind="filter"] { z-index: 5; }
+/* Fades, masks and wipes belong to the stage: keep the reader's header and
+   dialogue box readable above them. Flash remains a deliberate full-screen
+   accent above the interface. */
 .adv-flash { z-index: 62; }
 
 @media (max-width: 1220px) {
