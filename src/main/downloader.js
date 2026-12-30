@@ -11,6 +11,8 @@ const ASSET_JP = 'https://static.atlasacademy.io/JP';
 // CN 1098307500's merged sheet has face cells that do not match the shared
 // CN/JP metadata; the JP sheet aligns. Avoid re-downloading the broken file.
 const JP_PREFERRED_CHARACTER_FIGURES = new Set(['1098307500']);
+// new-test 主线专用分支保留的主线物语章节；其余活动/支线不再同步或下载。
+const MAIN_INTERLUDE_WAR_IDS = new Set([310, 309, 307, 9136, 9088, 8357, 9145, 8373, 8385, 9109]);
 
 /**
  * Atlas 的语音目录并不是直接用剧本里的名称：普通 voice 需要按资源 ID
@@ -228,7 +230,9 @@ class ChapterDownloader {
       if (seen.has(id)) continue;
       seen.add(id);
 
-      const { category, isMain } = classifyWarEntry(w);
+      let { category, isMain } = classifyWarEntry(w);
+      if (!isMain && !MAIN_INTERLUDE_WAR_IDS.has(id)) continue;
+      if (!isMain && MAIN_INTERLUDE_WAR_IDS.has(id)) category = 'interlude';
       cleaned.push({
         id,
         name: name || longName,
@@ -377,6 +381,10 @@ class ChapterDownloader {
         throw new Error(`拉取章节 war/${numWarId} 失败 (HTTP ${warRes.status})`);
       }
       const war = await warRes.json();
+      const warEntry = classifyWarEntry(war);
+      if (!warEntry.isMain && !MAIN_INTERLUDE_WAR_IDS.has(numWarId)) {
+        throw new Error('当前主线专用客户端不支持下载活动或支线章节。');
+      }
       const warRelPath = `wars/war_${numWarId}.json`;
       await this.storage.writeJsonAtomic(this.storage.resolveDataPath(warRelPath), war);
 

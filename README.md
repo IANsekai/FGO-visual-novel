@@ -2,6 +2,8 @@
 
 将 FGO 主线与活动剧情以视觉小说形态在本地阅读的 Electron 桌面客户端。
 
+> **`new-test` 主线专用分支**：目录、章节选择与下载器只保留主线章节和已筛选的主线物语，移除「活动与支线」入口并拒绝下载活动章节；客户端可以通过 `resourceDir`、`FGO_VN_RESOURCE_DIR` 或独立的安装目录使用单独的主线资源目录。
+
 ## 下载安装包
 
 [**⬇️ 点击下载 Windows 安装包（FGO-VN-Setup-1.0.2.exe）**](https://github.com/IANsekai/FGO-visual-novel/releases/latest/download/FGO-VN-Setup-1.0.2.exe)

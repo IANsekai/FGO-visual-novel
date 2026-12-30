@@ -6,7 +6,7 @@ const ASSET_JP = 'https://static.atlasacademy.io/JP';
 const desktop = window.fgoDesktop || null;
 const LOCAL_BASE = desktop ? desktop.localProtocolBase : '';
 
-// 内置默认主线目录（未联网同步全服目录前即可直接展示；同步后会自动合并奏章与全部活动章节）
+// 内置默认主线目录（未联网同步前即可直接展示；同步后合并奏章与主线物语）
 const DEFAULT_MAIN_CHAPTERS = [
   { id: 100, name: '冬木', longName: '序章：燃烧污染都市 冬木', category: 'part1', isMain: true },
   { id: 101, name: '奥尔良', longName: '1.1 第一章：邪龙百年战争 奥尔良', category: 'part1', isMain: true },
@@ -50,13 +50,18 @@ const CHAPTER_PICKER_CATEGORIES = [
   { key: 'part15', label: '1.5 亚种特异点', title: '1.5 亚种特异点', description: '新宿 ～ 塞勒姆' },
   { key: 'part2', label: '第二部 异闻带', title: '第二部 异闻带', description: '序章 ～ Lostbelt No.7' },
   { key: 'ordeal', label: '奏章 / 终章', title: '奏章与终章', description: '奏章序 ～ 终章' },
-  { key: 'interlude', label: '主线物语', title: '主线物语', description: '主线物语与特别章节' },
-  { key: 'event', label: '活动与支线', title: '活动与支线', description: '限时活动、支线与其他章节' }
+  { key: 'interlude', label: '主线物语', title: '主线物语', description: '主线物语与特别章节' }
 ];
 const CHAPTER_PICKER_CATEGORY_BY_KEY = new Map(
   CHAPTER_PICKER_CATEGORIES.map((category) => [category.key, category])
 );
 const CHAPTER_PICKER_INTERLUDE_IDS = [310, 309, 307, 9136, 9088, 8357, 9145, 8373, 8385, 9109];
+const MAINLINE_INTERLUDE_IDS = new Set(CHAPTER_PICKER_INTERLUDE_IDS);
+
+// 主线专用分支：保留主线与官方主线物语，活动与支线不进入客户端目录。
+function isMainlineChapter(chapter) {
+  return Boolean(chapter && (chapter.isMain || MAINLINE_INTERLUDE_IDS.has(Number(chapter.id))));
+}
 const CHAPTER_PICKER_LOCAL_BANNER_IDS = new Set([
   100, 101, 102, 103, 104, 105, 106, 107, 108,
   201, 202, 203, 204,
@@ -213,7 +218,14 @@ function mergeWarCatalog(remoteList) {
 
   // Atlas 的目录数据还包含 11000/40201 等章节分组占位项，它们不是可阅读章节。
   // 只保留真正的剧情章节，避免出现两个同名“终章”而误点到 0 关卡的占位项。
-  const all = [...byId.values()].filter((chapter) => Number(chapter.id) < 10000);
+  const all = [...byId.values()]
+    .filter((chapter) => Number(chapter.id) < 10000)
+    .filter(isMainlineChapter)
+    .map((chapter) => (
+      !chapter.isMain && MAINLINE_INTERLUDE_IDS.has(Number(chapter.id))
+        ? { ...chapter, category: 'interlude' }
+        : chapter
+    ));
   const mains = all.filter((c) => c.isMain).sort((a, b) => a.id - b.id);
   const events = all.filter((c) => !c.isMain).sort((a, b) => b.id - a.id);
   localIndex.warCatalog = [...mains, ...events];
@@ -4103,6 +4115,7 @@ function getFilteredChaptersForDm() {
 
   return localIndex.warCatalog.filter((ch) => {
     if (cat === 'main' && !ch.isMain) return false;
+    else if (cat === 'interlude' && !MAINLINE_INTERLUDE_IDS.has(Number(ch.id))) return false;
     else if (cat === 'downloaded' && !isChapterDownloaded(ch.id)) return false;
     else if (cat !== 'main' && cat !== 'downloaded' && ch.category !== cat) return false;
 
@@ -4181,7 +4194,7 @@ function renderDownloadManager() {
   listEl.innerHTML = '';
 
   if (filtered.length === 0) {
-    listEl.innerHTML = '<div style="color:var(--text-muted);padding:16px;text-align:center;">当前筛选条件下暂无章节。如想查看全部活动与奏章，请点击右上角「🔄 拉取全服所有章节」。</div>';
+    listEl.innerHTML = '<div style="color:var(--text-muted);padding:16px;text-align:center;">当前筛选条件下暂无章节。请点击右上角「🔄 同步主线目录」。</div>';
     return;
   }
 
@@ -4393,13 +4406,13 @@ async function syncFullWarCatalog() {
     mergeWarCatalog(list);
     refreshChapterSelectLabels();
     renderDownloadManager();
-    showStageToast(`🔄 已拉取全服 ${localIndex.warCatalog.length} 个章节目录`);
-    setStatus(`全章节目录已更新（共 ${localIndex.warCatalog.length} 章）`);
+    showStageToast(`🔄 已同步主线 ${localIndex.warCatalog.length} 个章节目录`);
+    setStatus(`主线章节目录已更新（共 ${localIndex.warCatalog.length} 章）`);
   } catch (err) {
     setStatus(`目录同步失败: ${err.message}`);
   } finally {
     btn.disabled = false;
-    btn.textContent = '🔄 拉取全服所有章节';
+    btn.textContent = '🔄 同步主线目录';
   }
 }
 
@@ -4638,7 +4651,7 @@ let chapterPickerRequestVersion = 0;
 function chapterPickerCategoryKey(chapter) {
   const key = chapter && chapter.category;
   if (CHAPTER_PICKER_CATEGORY_BY_KEY.has(key)) return key;
-  return chapter && chapter.isMain ? 'ordeal' : 'event';
+  return chapter && MAINLINE_INTERLUDE_IDS.has(Number(chapter.id)) ? 'interlude' : 'ordeal';
 }
 
 function hasChapterPickerEventName(chapter) {
