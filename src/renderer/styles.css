@@ -1047,22 +1047,23 @@ pre.ast-dump { font-size: 12px; color: #c7d4ee; white-space: pre-wrap; word-brea
 }
 .modal-backdrop.fgo-picker-mode .modal-header { display: none; }
 .modal-backdrop.fgo-picker-mode .modal-body {
+  display: flex;
   flex: 1 1 auto;
+  flex-direction: column;
   width: 100%;
   height: 100%;
   min-height: 0;
   padding: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: hidden;
   background: transparent;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(203, 224, 255, 0.35) transparent;
 }
 .fgo-picker {
   position: relative;
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
-  min-height: 100%;
+  height: 100%;
+  min-height: 0;
   overflow: hidden;
   color: #f4f8ff;
   font-family: "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif;
@@ -1375,278 +1376,122 @@ pre.ast-dump { font-size: 12px; color: #c7d4ee; white-space: pre-wrap; word-brea
   flex-direction: column;
   min-height: 0;
   width: 100%;
-}
-.fgo-picker-stage {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(10px, 1.4vw, 20px);
-  width: min(1360px, 96vw);
-  min-height: 160px;
-  margin: 0 auto;
-  padding: clamp(10px, 2vh, 22px) 0;
-}
-.fgo-picker-stage.is-empty { min-height: 220px; }
-.fgo-chapter-row {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: stretch;
-  justify-content: center;
-  gap: clamp(10px, 1.3vw, 18px);
-  min-width: 0;
-}
-.fgo-chapter-card {
-  position: relative;
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  min-width: 0;
-  max-width: 280px;
-  padding: 0;
   overflow: hidden;
-  border: 1px solid rgba(232, 220, 180, 0.8);
-  border-radius: 6px;
-  background: linear-gradient(180deg, rgba(14, 42, 79, 0.9), rgba(4, 14, 32, 0.94));
-  color: #f4f8ff;
-  text-align: left;
-  white-space: normal;
-  cursor: pointer;
-  box-shadow: inset 0 0 0 1px rgba(7, 18, 38, 0.9), inset 0 0 0 2px rgba(110, 164, 230, 0.16), 0 10px 24px rgba(0, 0, 0, 0.4);
-  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
-.fgo-chapter-card:hover,
-.fgo-chapter-card:focus-visible {
-  border-color: #ffe9b0;
-  outline: none;
-  background: linear-gradient(180deg, rgba(16, 49, 91, 0.94), rgba(5, 17, 38, 0.96));
-  box-shadow: 0 0 26px rgba(80, 170, 255, 0.28), 0 14px 28px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(7, 18, 38, 0.9), inset 0 0 0 2px rgba(255, 231, 165, 0.28);
-  transform: translateY(-4px);
-}
-.fgo-chapter-art {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  aspect-ratio: 450 / 125;
-  min-height: 58px;
-  padding: 6px 6px 4px;
-  overflow: hidden;
-  background: radial-gradient(circle at 50% 40%, rgba(53, 109, 167, 0.32), rgba(3, 12, 28, 0.1) 70%);
-}
-.fgo-chapter-art img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.35));
-  pointer-events: none;
-}
-.fgo-chapter-fallback {
-  position: absolute;
-  inset: 5px 7px 3px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  overflow: hidden;
-  border: 1px solid rgba(237, 226, 190, 0.32);
-  border-radius: 4px;
-  background: radial-gradient(circle at 50% 30%, rgba(78, 145, 206, 0.35), rgba(5, 18, 40, 0.6) 75%);
-  color: #f5ebcc;
+.fgo-picker-result-count {
+  flex: 0 0 auto;
+  align-self: center;
+  margin-top: 8px;
+  padding: 0 20px;
+  color: #e5f1ff;
+  font-size: 12px;
+  letter-spacing: 0.08em;
   text-align: center;
-}
-.fgo-chapter-art.is-loaded .fgo-chapter-fallback { display: none; }
-.fgo-chapter-art.has-banner.is-banner-missing .fgo-chapter-fallback { display: flex; }
-.fgo-chapter-art:not(.has-banner),
-.fgo-chapter-art.is-banner-missing {
-  aspect-ratio: auto;
-  height: 96px;
-  padding: 0;
-}
-.fgo-chapter-fallback small,
-.fgo-sections-art-fallback small {
-  color: #d9ba7a;
-  font-family: "Bahnschrift", "Consolas", monospace;
-  font-size: 8px;
-  letter-spacing: 0.24em;
-}
-.fgo-chapter-fallback strong {
-  color: #f6ecd0;
-  font-family: "Noto Serif SC", "Source Han Serif SC", serif;
-  font-size: clamp(14px, 1.35vw, 19px);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  line-height: 1.3;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
-}
-.fgo-chapter-fallback em,
-.fgo-sections-art-fallback em {
-  color: #a9c1dd;
-  font-family: "Consolas", monospace;
-  font-size: 8px;
-  font-style: normal;
-  letter-spacing: 0.08em;
-}
-.fgo-chapter-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 30px;
-  padding: 6px 10px 7px;
-  border-top: 1px solid rgba(224, 211, 175, 0.32);
-  background: linear-gradient(90deg, rgba(4, 14, 32, 0.65), rgba(10, 32, 62, 0.65));
-  font-size: clamp(9px, 0.78vw, 11px);
-}
-.fgo-chapter-progress {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: #d5e4f7;
-  letter-spacing: 0.03em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.fgo-chapter-enter {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 3px;
-  color: #f3d89b;
-  letter-spacing: 0.06em;
-}
-.fgo-chapter-enter i {
-  color: #fff1c7;
-  font-size: 15px;
-  font-style: normal;
-  line-height: 1;
-  transition: transform 0.16s ease;
-}
-.fgo-chapter-card:hover .fgo-chapter-enter i { transform: translateX(2px); }
-.fgo-picker-arrow {
-  display: grid;
-  flex: 0 0 auto;
-  place-items: center;
-  width: clamp(34px, 3.2vw, 46px);
-  height: clamp(58px, 7vh, 76px);
-  padding: 0;
-  border: 1px solid rgba(228, 216, 180, 0.6);
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(15, 41, 78, 0.6), rgba(3, 12, 28, 0.68));
-  color: #e8f4ff;
-  cursor: pointer;
-  box-shadow: inset 0 0 0 1px rgba(120, 170, 240, 0.22), 0 6px 16px rgba(0, 0, 0, 0.28);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background 0.16s ease;
-}
-.fgo-picker-arrow svg {
-  width: 22px;
-  height: 22px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  filter: drop-shadow(0 0 5px rgba(140, 205, 255, 0.65));
-}
-.fgo-picker-arrow.is-next svg { transform: scaleX(-1); }
-.fgo-picker-arrow:hover:not(:disabled) {
-  border-color: #ffe8b0;
-  background: linear-gradient(180deg, rgba(40, 85, 133, 0.85), rgba(8, 28, 57, 0.85));
-  box-shadow: 0 0 20px rgba(110, 200, 255, 0.3), inset 0 0 0 1px rgba(160, 205, 255, 0.35);
-  transform: scale(1.04);
-}
-.fgo-picker-arrow:disabled { opacity: 0.25; cursor: default; box-shadow: none; }
-.fgo-picker-pagination {
-  display: flex;
-  flex: 0 0 auto;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 0 20px clamp(18px, 3vh, 30px);
-}
-.fgo-picker-page-rail {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  width: min(580px, 80vw);
-}
-.fgo-picker-page-rail > i {
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(223, 235, 255, 0.6));
-}
-.fgo-picker-page-rail > i:last-child { transform: scaleX(-1); }
-.fgo-picker-dots {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 5px 16px;
-  border: 1px solid rgba(226, 217, 187, 0.55);
-  border-radius: 999px;
-  background: rgba(4, 14, 34, 0.62);
-  box-shadow: inset 0 1px rgba(255, 255, 255, 0.06), 0 4px 14px rgba(0, 0, 0, 0.2);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-}
-.fgo-picker-dot {
-  width: 9px;
-  height: 9px;
-  padding: 0;
-  border: 1px solid rgba(229, 239, 255, 0.68);
-  border-radius: 50%;
-  background: rgba(8, 26, 54, 0.9);
-  cursor: pointer;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
-  transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease;
-}
-.fgo-picker-dot:hover { border-color: #fff0c4; background: #c3e5ff; }
-.fgo-picker-dot.is-active {
-  border-color: #ffeec1;
-  background: #f7f3e6;
-  box-shadow: 0 0 10px rgba(170, 220, 255, 0.9), inset 0 0 0 1px rgba(70, 130, 190, 0.4);
-  transform: scale(1.1);
-}
-.fgo-picker-progressbar {
-  display: block;
-  flex: 1;
-  max-width: 320px;
-  height: 6px;
-  overflow: hidden;
-  border: 1px solid rgba(220, 230, 250, 0.28);
-  border-radius: 999px;
-  background: rgba(7, 24, 50, 0.85);
-}
-.fgo-picker-progressbar i {
-  display: block;
-  height: 100%;
-  background: linear-gradient(90deg, #f0d9a0, #a7ddff);
-  box-shadow: 0 0 10px rgba(130, 210, 255, 0.5);
-}
-.fgo-picker-page-caption {
-  color: #d3e1f2;
-  font-family: "Bahnschrift", "Consolas", monospace;
-  font-size: clamp(10px, 0.82vw, 12px);
-  letter-spacing: 0.12em;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
 }
+.fgo-chapter-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: clamp(14px, 2.4vh, 24px) 16px clamp(28px, 4vh, 44px);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(203, 224, 255, 0.35) transparent;
+}
+.fgo-chapter-scroll::-webkit-scrollbar { width: 8px; }
+.fgo-chapter-scroll::-webkit-scrollbar-thumb { border-radius: 999px; background: rgba(203, 224, 255, 0.28); }
+.fgo-chapter-scroll::-webkit-scrollbar-track { background: transparent; }
+.fgo-chapter-list {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(16px, 2.8vh, 28px);
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+}
+.fgo-chapter-banner {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: min(720px, 88vw);
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #f5f8ff;
+  font: inherit;
+  text-align: center;
+  white-space: normal;
+  cursor: pointer;
+  outline: none;
+  box-shadow: none;
+  transition: transform 0.18s ease;
+}
+.fgo-chapter-banner:hover {
+  background: transparent;
+  transform: translateY(-2px);
+}
+.fgo-chapter-banner img {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.42));
+  transition: filter 0.18s ease, transform 0.18s ease;
+}
+.fgo-chapter-banner:hover img,
+.fgo-chapter-banner:focus-visible img {
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 18px rgba(120, 200, 255, 0.3));
+  transform: scale(1.015);
+}
+.fgo-chapter-banner-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 18px 30px;
+  background: radial-gradient(ellipse at center, rgba(18, 52, 94, 0.55) 0%, rgba(3, 12, 30, 0) 72%);
+  color: #ffffff;
+  text-align: center;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+}
+.fgo-chapter-banner.is-loaded .fgo-chapter-banner-fallback { display: none; }
+.fgo-chapter-banner:not(.has-banner),
+.fgo-chapter-banner.is-banner-missing { min-height: clamp(120px, 16vw, 180px); }
+.fgo-chapter-banner-fallback strong {
+  color: #ffffff;
+  font-family: "Noto Serif SC", "Source Han Serif SC", serif;
+  font-size: clamp(24px, 3vw, 38px);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.25;
+}
+.fgo-chapter-banner-fallback small {
+  color: #f1e2ba;
+  font-family: "Bahnschrift", "Consolas", monospace;
+  font-size: clamp(10px, 0.9vw, 13px);
+  letter-spacing: 0.1em;
+}
 .fgo-picker-empty {
+  margin: auto;
   padding: 24px 30px;
-  border: 1px solid rgba(200, 220, 250, 0.22);
-  border-radius: 8px;
-  background: rgba(4, 16, 38, 0.55);
-  color: #d3e1f2;
-  font-size: 14px;
+  color: #d8e6f6;
+  font-size: 16px;
   line-height: 1.6;
   text-align: center;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
 }
+.fgo-picker-sections { height: 100%; min-height: 0; }
 
 /* 章节小节视图 */
 .fgo-sections-panel {
@@ -1930,3 +1775,167 @@ pre.ast-dump { font-size: 12px; color: #c7d4ee; white-space: pre-wrap; word-brea
 @keyframes title-spin { to { transform: rotate(360deg); } }
 @keyframes title-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .fgo-title.title-screen { animation: none; } }
+
+/* 竖向章节列表让内容自己滚动，标题/分类/工具栏保持不动 */
+.fgo-sections-panel { min-height: 0; overflow: hidden; }
+.fgo-sections-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(203, 224, 255, 0.35) transparent;
+}
+.fgo-sections-scroll::-webkit-scrollbar { width: 8px; }
+.fgo-sections-scroll::-webkit-scrollbar-thumb { border-radius: 999px; background: rgba(203, 224, 255, 0.28); }
+.fgo-sections-scroll::-webkit-scrollbar-track { background: transparent; }
+
+/* 按钮材质参照 FGO 原版「菜单」键：青蓝描边 + 银白渐变 + 深蓝文字 */
+.fgo-title .title-menu-btn,
+.fgo-title .title-menu-btn-primary {
+  border: 2px solid #62c9f2;
+  background: linear-gradient(180deg, #ffffff 0%, #eef4fd 48%, #c9dcef 100%);
+  color: #102f5c;
+  text-shadow: none;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.9),
+    inset 0 0 0 3px rgba(214, 188, 124, 0.42),
+    0 0 0 2px rgba(12, 54, 104, 0.75),
+    0 10px 24px rgba(0, 0, 0, 0.32);
+}
+.fgo-title .title-menu-btn::before {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.1) 42%, transparent 100%);
+}
+.fgo-title .title-menu-btn::after {
+  background: linear-gradient(90deg, transparent, rgba(48, 125, 196, 0.65), transparent);
+  opacity: 0.85;
+}
+.fgo-title .title-menu-text strong {
+  color: #0d2c5a;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+.fgo-title .title-menu-text small { color: #2b5a8e; }
+.fgo-title .title-menu-btn:hover,
+.fgo-title .title-menu-btn:focus-visible {
+  border-color: #b8f0ff;
+  background: linear-gradient(180deg, #ffffff 0%, #e9fbff 45%, #a9e0f8 100%);
+  color: #08254e;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.95),
+    inset 0 0 0 3px rgba(232, 196, 112, 0.58),
+    0 0 0 2px rgba(12, 54, 104, 0.8),
+    0 0 26px rgba(110, 210, 255, 0.5);
+}
+.fgo-title .title-menu-btn-primary {
+  border-color: #78d7ff;
+  background: linear-gradient(180deg, #ffffff 0%, #e9fbff 45%, #b0e3fa 100%);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.95),
+    inset 0 0 0 3px rgba(232, 196, 112, 0.6),
+    0 0 0 2px rgba(12, 54, 104, 0.8),
+    0 0 24px rgba(104, 205, 255, 0.35);
+}
+.fgo-title .title-menu-btn:disabled { opacity: 0.55; filter: saturate(0.75); }
+.fgo-title .title-menu-btn:disabled:hover {
+  transform: none;
+  border-color: #62c9f2;
+  background: linear-gradient(180deg, #ffffff 0%, #eef4fd 48%, #c9dcef 100%);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.9),
+    inset 0 0 0 3px rgba(214, 188, 124, 0.42),
+    0 0 0 2px rgba(12, 54, 104, 0.75),
+    0 10px 24px rgba(0, 0, 0, 0.32);
+}
+.fgo-picker-tab {
+  border: 2px solid #62c9f2;
+  background: linear-gradient(180deg, #ffffff 0%, #edf4fd 48%, #c5d9ed 100%);
+  color: #102f5c;
+  text-shadow: none;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.9),
+    inset 0 0 0 3px rgba(214, 188, 124, 0.5),
+    0 0 0 2px rgba(9, 42, 86, 0.78),
+    0 8px 20px rgba(0, 0, 0, 0.32);
+}
+.fgo-picker-tab::before,
+.fgo-picker-tab::after { background: #e1bb6c; box-shadow: 0 0 6px rgba(255, 225, 150, 0.85); }
+.fgo-picker-tab:hover {
+  border-color: #b8f0ff;
+  background: linear-gradient(180deg, #ffffff 0%, #eafcff 45%, #b5e4fa 100%);
+  color: #0a274f;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.95),
+    inset 0 0 0 3px rgba(232, 196, 112, 0.6),
+    0 0 0 2px rgba(9, 42, 86, 0.8),
+    0 0 24px rgba(110, 210, 255, 0.45);
+}
+.fgo-picker-tab.is-active {
+  border-color: #d4f6ff;
+  background: linear-gradient(180deg, #ffffff 0%, #e2f7ff 42%, #8fd5f7 100%);
+  color: #062348;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.95),
+    inset 0 0 0 3px rgba(232, 196, 112, 0.8),
+    0 0 0 2px rgba(9, 42, 86, 0.82),
+    0 0 26px rgba(110, 210, 255, 0.55);
+}
+.fgo-picker-close {
+  border: 2px solid #62c9f2;
+  background: linear-gradient(180deg, #ffffff 0%, #edf4fd 48%, #c5d9ed 100%);
+  color: #102f5c;
+  text-shadow: none;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.9),
+    inset 0 0 0 3px rgba(214, 188, 124, 0.45),
+    0 0 0 2px rgba(9, 42, 86, 0.78),
+    0 8px 20px rgba(0, 0, 0, 0.32);
+}
+.fgo-picker-close:hover {
+  border-color: #c7f3ff;
+  background: linear-gradient(180deg, #ffffff 0%, #eafcff 45%, #b5e4fa 100%);
+  color: #08254e;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.95),
+    inset 0 0 0 3px rgba(232, 196, 112, 0.58),
+    0 0 0 2px rgba(9, 42, 86, 0.8),
+    0 0 24px rgba(110, 210, 255, 0.45);
+}
+.fgo-picker-close-icon {
+  border: 2px solid #e9fbff;
+  background: linear-gradient(180deg, #69d3f7, #1f86c0);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+.fgo-picker-back,
+.fgo-picker-button {
+  border: 2px solid #62c9f2;
+  background: linear-gradient(180deg, #ffffff 0%, #edf4fd 48%, #c5d9ed 100%);
+  color: #102f5c;
+  text-shadow: none;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.9),
+    inset 0 0 0 2px rgba(214, 188, 124, 0.42),
+    0 5px 14px rgba(0, 0, 0, 0.28);
+}
+.fgo-picker-back:hover,
+.fgo-picker-button:hover {
+  border-color: #c7f3ff;
+  background: linear-gradient(180deg, #ffffff 0%, #eafcff 45%, #b5e4fa 100%);
+  color: #08254e;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.95),
+    inset 0 0 0 2px rgba(232, 196, 112, 0.6),
+    0 0 18px rgba(110, 210, 255, 0.38);
+}
+.fgo-picker-button.is-primary {
+  border-color: #d4f6ff;
+  background: linear-gradient(180deg, #ffffff 0%, #e5faff 45%, #9cdcf8 100%);
+  color: #062348;
+  text-shadow: none;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.95),
+    inset 0 0 0 2px rgba(232, 196, 112, 0.72),
+    0 0 18px rgba(110, 210, 255, 0.35);
+}

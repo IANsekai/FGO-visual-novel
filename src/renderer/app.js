@@ -56,7 +56,6 @@ const CHAPTER_PICKER_CATEGORIES = [
 const CHAPTER_PICKER_CATEGORY_BY_KEY = new Map(
   CHAPTER_PICKER_CATEGORIES.map((category) => [category.key, category])
 );
-const CHAPTER_PICKER_PAGE_SIZE = 5;
 const CHAPTER_PICKER_INTERLUDE_IDS = [310, 309, 307, 9136, 9088, 8357, 9145, 8373, 8385, 9109];
 const CHAPTER_PICKER_LOCAL_BANNER_IDS = new Set([
   100, 101, 102, 103, 104, 105, 106, 107, 108,
@@ -4637,15 +4636,6 @@ function formatChapterPickerLastRead(progress) {
   return `上次读到：第 ${(progress.lastQuestIdx || 0) + 1} 节`;
 }
 
-function formatChapterPickerCardProgress(progress) {
-  if (!progress) return '尚未开始';
-  const label = progress.lastQuestSectionLabel || '';
-  if (label) return `上次读到：${escapeHtml(label)}`;
-  const name = progress.lastQuestName || '';
-  if (name) return `上次读到：「${escapeHtml(name)}」`;
-  return `上次读到：第 ${(progress.lastQuestIdx || 0) + 1} 节`;
-}
-
 function escapeChapterPickerAttribute(value) {
   return escapeHtml(value || '').replace(/"/g, '&quot;');
 }
@@ -4676,27 +4666,18 @@ function renderChapterPickerTop(title, subtitle) {
     </header>`;
 }
 
-function renderChapterPickerCard(chapter) {
+function renderChapterPickerBanner(chapter) {
   const warId = Number(chapter.id);
-  const progress = getChapterProgress(warId);
-  const progressText = progress ? formatChapterPickerCardProgress(progress) : '尚未开始';
   const bannerUrl = getChapterPickerBannerUrl(warId);
   const fullTitle = chapter.longName || chapter.name || `War ${warId}`;
   const coverTitle = chapter.name && chapter.name !== '-' && chapter.name !== '—' ? chapter.name : fullTitle;
   return `
-    <button type="button" class="fgo-chapter-card" data-chapter-action="sections" data-war-id="${warId}" title="查看「${escapeChapterPickerAttribute(fullTitle)}」的小节">
-      <span class="fgo-chapter-art${bannerUrl ? ' has-banner' : ''}">
-        <span class="fgo-chapter-fallback">
-          <small>CHAPTER</small>
-          <strong>${escapeHtml(coverTitle)}</strong>
-          <em>war_id ${warId}</em>
-        </span>
-        ${bannerUrl ? `<img src="${escapeChapterPickerAttribute(bannerUrl)}" alt="" loading="lazy" draggable="false" onload="this.parentElement.classList.add('is-loaded')" onerror="this.parentElement.classList.add('is-banner-missing');this.remove()">` : ''}
+    <button type="button" class="fgo-chapter-banner${bannerUrl ? ' has-banner' : ''}" data-chapter-action="sections" data-war-id="${warId}" aria-label="查看「${escapeChapterPickerAttribute(fullTitle)}」的小节" title="查看「${escapeChapterPickerAttribute(fullTitle)}」的小节">
+      <span class="fgo-chapter-banner-fallback">
+        <strong>${escapeHtml(coverTitle)}</strong>
+        <small>${escapeHtml(fullTitle !== coverTitle ? fullTitle : `war_id ${warId}`)}</small>
       </span>
-      <span class="fgo-chapter-footer">
-        <span class="fgo-chapter-progress">${progressText}</span>
-        <span class="fgo-chapter-enter">查看小节<i aria-hidden="true">›</i></span>
-      </span>
+      ${bannerUrl ? `<img src="${escapeChapterPickerAttribute(bannerUrl)}" alt="" loading="lazy" draggable="false" onload="this.parentElement.classList.add('is-loaded')" onerror="this.parentElement.classList.add('is-banner-missing');this.remove()">` : ''}
     </button>`;
 }
 
@@ -4708,40 +4689,9 @@ function renderChapterPickerResults() {
   const chapters = query
     ? all.filter((chapter) => `${chapter.name || ''} ${chapter.longName || ''} ${chapter.id}`.toLowerCase().includes(query))
     : all;
-  const category = CHAPTER_PICKER_CATEGORY_BY_KEY.get(state.category) || CHAPTER_PICKER_CATEGORIES[0];
-  const pages = Math.max(1, Math.ceil(chapters.length / CHAPTER_PICKER_PAGE_SIZE));
-  state.page = Math.min(Math.max(1, Number(state.page) || 1), pages);
-  const pageChapters = chapters.slice((state.page - 1) * CHAPTER_PICKER_PAGE_SIZE, state.page * CHAPTER_PICKER_PAGE_SIZE);
-  const chevron = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 4 12l8 8"/><path d="M20 4l-8 8 8 8"/></svg>';
-  const previousDisabled = state.page <= 1 ? ' disabled' : '';
-  const nextDisabled = state.page >= pages ? ' disabled' : '';
-  const dots = pages <= 8
-    ? Array.from({ length: pages }, (_, index) => {
-        const pageNumber = index + 1;
-        return `<button type="button" class="fgo-picker-dot${pageNumber === state.page ? ' is-active' : ''}" data-chapter-page-to="${pageNumber}" aria-label="第 ${pageNumber} 页"></button>`;
-      }).join('')
-    : `<span class="fgo-picker-progressbar" aria-hidden="true"><i style="width:${(state.page / pages * 100).toFixed(1)}%"></i></span>`;
-  const caption = chapters.length === 0
-    ? '没有匹配的章节'
-    : `${state.page} / ${pages} · ${query ? `匹配 ${chapters.length} 章` : `${category.label} 章节选择`}`;
-  if (chapters.length === 0) {
-    return `
-      <div class="fgo-picker-stage is-empty"><div class="fgo-picker-empty">没有匹配的章节。</div></div>
-      <div class="fgo-picker-pagination">
-        <div class="fgo-picker-page-rail"><i></i><div class="fgo-picker-dots"></div><i></i></div>
-        <div class="fgo-picker-page-caption">${escapeHtml(caption)}</div>
-      </div>`;
-  }
-  return `
-    <div class="fgo-picker-stage">
-      <button type="button" class="fgo-picker-arrow is-prev" data-chapter-page="-1" aria-label="上一页"${previousDisabled}>${chevron}</button>
-      <div class="fgo-chapter-row">${pageChapters.map((chapter) => renderChapterPickerCard(chapter)).join('')}</div>
-      <button type="button" class="fgo-picker-arrow is-next" data-chapter-page="1" aria-label="下一页"${nextDisabled}>${chevron}</button>
-    </div>
-    <div class="fgo-picker-pagination">
-      <div class="fgo-picker-page-rail"><i></i><div class="fgo-picker-dots">${dots}</div><i></i></div>
-      <div class="fgo-picker-page-caption">${escapeHtml(caption)}</div>
-    </div>`;
+  if (chapters.length === 0) return '<div class="fgo-picker-empty">没有匹配的章节。</div>';
+  const count = query ? `<div class="fgo-picker-result-count">匹配 ${chapters.length} / ${all.length} 章</div>` : '';
+  return `${count}<div class="fgo-chapter-scroll"><div class="fgo-chapter-list">${chapters.map((chapter) => renderChapterPickerBanner(chapter)).join('')}</div></div>`;
 }
 
 function renderChapterPickerChaptersView() {
@@ -4845,7 +4795,7 @@ function renderChapterPickerSectionsView() {
             ${redirectNote}
           </div>
         </div>
-        ${content}
+        <div class="fgo-sections-scroll">${content}</div>
       </div>
     </div>`;
 }
@@ -4896,7 +4846,8 @@ function showChapterPickerChapters() {
   chapterPickerState.loading = false;
   chapterPickerState.error = '';
   renderChapterPickerModal();
-  $('modal-body').scrollTop = scrollTop;
+  const chapterScroll = $('modal-body').querySelector('.fgo-chapter-scroll');
+  if (chapterScroll) chapterScroll.scrollTop = scrollTop;
 }
 
 function openChapterPickerSections(warId) {
@@ -4904,7 +4855,7 @@ function openChapterPickerSections(warId) {
   const numericWarId = Number(warId);
   const sourceChapter = localIndex.warCatalog.find((chapter) => Number(chapter.id) === numericWarId) || null;
   const previousScroll = chapterPickerState.view === 'chapters'
-    ? ($('modal-body').scrollTop || 0)
+    ? ($('modal-body').querySelector('.fgo-chapter-scroll')?.scrollTop || 0)
     : (chapterPickerState.chaptersScrollTop || 0);
   chapterPickerRequestVersion += 1;
   const requestVersion = chapterPickerRequestVersion;
@@ -4948,19 +4899,11 @@ function bindChapterPickerEvents() {
   if (!root) return;
   root.addEventListener('click', (event) => {
     const target = event.target && event.target.closest
-      ? event.target.closest('[data-chapter-tab], [data-chapter-action], [data-chapter-section-id], [data-chapter-picker-back], [data-chapter-picker-retry], [data-chapter-picker-close], [data-chapter-page], [data-chapter-page-to]')
+      ? event.target.closest('[data-chapter-tab], [data-chapter-action], [data-chapter-section-id], [data-chapter-picker-back], [data-chapter-picker-retry], [data-chapter-picker-close]')
       : null;
     if (!target || !chapterPickerState) return;
     if (target.hasAttribute('data-chapter-picker-close')) {
       closeInfoModal();
-      return;
-    }
-    if (target.dataset.chapterPage || target.dataset.chapterPageTo) {
-      chapterPickerState.page = target.dataset.chapterPageTo
-        ? Math.max(1, Number(target.dataset.chapterPageTo) || 1)
-        : Math.max(1, (Number(chapterPickerState.page) || 1) + Number(target.dataset.chapterPage || 0));
-      const results = root.querySelector('#chapter-picker-results');
-      if (results) results.innerHTML = renderChapterPickerResults();
       return;
     }
     if (target.dataset.chapterTab) {
@@ -4968,7 +4911,7 @@ function bindChapterPickerEvents() {
       if (!CHAPTER_PICKER_CATEGORY_BY_KEY.has(category)) return;
       chapterPickerState.category = category;
       chapterPickerState.search = '';
-      chapterPickerState.page = 1;
+      chapterPickerState.chaptersScrollTop = 0;
       showChapterPickerChapters();
       $('modal-body').scrollTop = 0;
       return;
@@ -5011,7 +4954,6 @@ function bindChapterPickerEvents() {
     search.addEventListener('input', () => {
       if (!chapterPickerState) return;
       chapterPickerState.search = search.value;
-      chapterPickerState.page = 1;
       const results = root.querySelector('#chapter-picker-results');
       if (results) results.innerHTML = renderChapterPickerResults();
     });
@@ -5025,7 +4967,6 @@ function openChapterPicker() {
     view: 'chapters',
     category: getChapterPickerInitialCategory(),
     search: '',
-    page: 1,
     chaptersScrollTop: 0,
     sourceWarId: null,
     sourceChapter: null,
