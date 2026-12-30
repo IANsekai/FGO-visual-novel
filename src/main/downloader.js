@@ -18,6 +18,8 @@ function extractScriptAssets(rawText) {
   const bgms = new Set();
   const images = new Set();
   const movies = new Set();
+  const sounds = new Set();
+  const soundSheets = new Map();
 
   const regex = /\[([^\]]+)\]/g;
   let match;
@@ -61,10 +63,22 @@ function extractScriptAssets(rawText) {
       if (movieName && /^[A-Za-z0-9_.-]+$/.test(movieName)) {
         movies.add(movieName);
       }
+    } else if (/^(se|cueSe)(Loop|Continue)?$/.test(cmd)) {
+      if (cmd.startsWith('cueSe')) {
+        const sheet = args[0] && args[0].trim();
+        const cue = args[1] && args[1].trim();
+        if (sheet && cue && /^[A-Za-z0-9_.-]+$/.test(cue)) {
+          sounds.add(cue);
+          if (!soundSheets.has(cue)) soundSheets.set(cue, sheet);
+        }
+      } else {
+        const soundName = args[0] && args[0].trim();
+        if (soundName && /^[A-Za-z0-9_.-]+$/.test(soundName)) sounds.add(soundName);
+      }
     }
   }
 
-  return { backs, charas, bgms, images, movies };
+  return { backs, charas, bgms, images, movies, sounds, soundSheets };
 }
 
 function classifyWarEntry(war) {
@@ -369,6 +383,7 @@ class ChapterDownloader {
       const allBgms = new Set();
       const allImages = new Set();
       const allMovies = new Set();
+      const allSounds = new Map();
 
       emit({
         phase: 'scripts',
@@ -392,6 +407,10 @@ class ChapterDownloader {
             deps.bgms.forEach((m) => allBgms.add(m));
             deps.images.forEach((img) => allImages.add(img));
             deps.movies.forEach((movie) => allMovies.add(movie));
+            deps.sounds.forEach((name) => {
+              const sheet = deps.soundSheets.get(name) || null;
+              if (!allSounds.has(name) || (!allSounds.get(name) && sheet)) allSounds.set(name, sheet);
+            });
           }
         }
         return res;
@@ -513,6 +532,26 @@ class ChapterDownloader {
         });
       }
 
+      for (const [soundName, soundSheet] of allSounds) {
+        const folders = [];
+        if (soundSheet) {
+          const prefix = soundName.split('_')[0];
+          if (/^\d+$/.test(prefix)) folders.push(`SE_${prefix}`);
+          if (!folders.includes(soundSheet)) folders.push(soundSheet);
+        } else {
+          folders.push('SE', 'Battle', 'SE2', 'ResidentSE');
+        }
+        const urls = [];
+        for (const regionBase of [ASSET_CN, ASSET_JP]) {
+          for (const folder of folders) urls.push(`${regionBase}/Audio/${folder}/${soundName}.mp3`);
+        }
+        assetJobs.push({
+          label: `音效 ${soundName}`,
+          relPath: `assets/Se/${soundName}.mp3`,
+          urls
+        });
+      }
+
       let assetsDone = 0;
       let assetsDownloaded = 0;
       let assetsSkipped = 0;
@@ -521,7 +560,7 @@ class ChapterDownloader {
 
       emit({
         phase: 'assets',
-        message: `发现 ${allBacks.size} 张背景、${allCharas.size} 套立绘、${allImages.size} 个特殊图层、${allMovies.size} 段动画、${allBgms.size} 首 BGM，开始离线保存...`,
+        message: `发现 ${allBacks.size} 张背景、${allCharas.size} 套立绘、${allImages.size} 个特殊图层、${allMovies.size} 段动画、${allBgms.size} 首 BGM、${allSounds.size} 个音效，开始离线保存...`,
         current: 0,
         total: assetJobs.length,
         percent: 20
@@ -578,6 +617,7 @@ class ChapterDownloader {
           images: allImages.size,
           movies: allMovies.size,
           bgms: allBgms.size,
+          sounds: allSounds.size,
           failed: scriptsFailed + assetsFailed
         },
         bytesApprox: totalBytes,
