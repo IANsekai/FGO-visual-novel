@@ -36,6 +36,7 @@ import {
   MouseEvent,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -118,6 +119,7 @@ import type {
   ReaderSettings,
   StoryLaunch,
 } from "../types";
+import { READER_BACKLOG_LIMIT } from "../types";
 
 interface ReaderViewProps {
   story: StoryLaunch;
@@ -324,6 +326,7 @@ export function ReaderView({
   const manualTranslationInputRef = useRef<HTMLInputElement>(null);
   const oneShotTranslationControllerRef = useRef<AbortController | null>(null);
   const audioDiagnosticTarget = useRef<ScriptExecutor | null>(null);
+  const logListRef = useRef<HTMLDivElement>(null);
   const audioChannels = useMemo(() => new AudioChannels(story.region, (region, channel, name) => (
     customPackage?.assetUrls.sounds?.[name] ?? (channel === "subBgm" ? customPackage?.assetUrls.bgm[name] || fallbackBgmUrl(region, name) : null)
   ), name => audioDiagnosticTarget.current?.reportDiagnostic("audio", `音频资源缺失：${name}，静音继续`)), [story.region, customPackage]);
@@ -1308,7 +1311,14 @@ export function ReaderView({
   const logEntries: ReaderBacklogEntry[] = [
     ...(previousLog ?? []),
     ...snapshot.log.map((entry) => ({ ...entry, historical: false })),
-  ];
+  ].slice(-READER_BACKLOG_LIMIT);
+  const lastLogKey = logEntries.at(-1)?.key ?? "";
+
+  useLayoutEffect(() => {
+    if (panel !== "log") return;
+    const list = logListRef.current;
+    if (list) list.scrollTop = list.scrollHeight;
+  }, [panel, lastLogKey, logEntries.length]);
 
   const stageStyle = {
     "--stage-background": currentBackground ? `url("${currentBackground}")` : "none",
@@ -1582,7 +1592,7 @@ export function ReaderView({
                 <button onClick={() => setPanel("none")} aria-label="关闭历史记录"><X size={20} /></button>
               </div>
             </div>
-            <div className="log-list">
+            <div className="log-list" ref={logListRef}>
               {logEntries.map((entry, index) => {
                 const step: TranslatableStep = {
                   key: entry.key,

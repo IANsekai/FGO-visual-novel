@@ -11,6 +11,7 @@ import type { ScriptProgram } from "../adv/instruction";
 import type { ChoiceTrail, ReaderBacklogEntry, Region, StoryLaunch } from "../types";
 import type { PreparedCustomPackage, PreparedStory } from "../lib/storyPreparation";
 import readerCss from "../styles.css?inline";
+import { READER_BACKLOG_LIMIT } from "../types";
 
 export interface ReaderScript {
   scriptId: string;
@@ -221,9 +222,32 @@ function readPriorBacklog(key: string, currentScriptId: string): ReaderBacklogEn
 function rememberScriptLog(key: string, scriptId: string, entries: ReaderBacklogEntry[]) {
   if (!scriptId) return;
   const session = getBacklogSession(key);
-  if (entries.length === 0 && session.logs.has(scriptId)) return;
+  const recent = entries.slice(-READER_BACKLOG_LIMIT);
+  if (recent.length === 0) return;
   if (!session.logs.has(scriptId)) session.order.push(scriptId);
-  session.logs.set(scriptId, entries.map((entry) => ({ ...entry })));
+  session.logs.set(scriptId, recent.map((entry) => ({ ...entry })));
+  pruneBacklog(session);
+}
+
+function pruneBacklog(session: BacklogSession) {
+  let total = 0;
+  for (const scriptId of session.order) total += session.logs.get(scriptId)?.length ?? 0;
+  while (total > READER_BACKLOG_LIMIT && session.order.length > 0) {
+    const oldestScriptId = session.order[0];
+    const oldestLog = session.logs.get(oldestScriptId);
+    if (!oldestLog || oldestLog.length === 0) {
+      session.order.shift();
+      session.logs.delete(oldestScriptId);
+      continue;
+    }
+    const dropCount = Math.min(total - READER_BACKLOG_LIMIT, oldestLog.length);
+    oldestLog.splice(0, dropCount);
+    total -= dropCount;
+    if (oldestLog.length === 0) {
+      session.order.shift();
+      session.logs.delete(oldestScriptId);
+    }
+  }
 }
 
 function buildPlan(options: OpenReaderOptions): ReaderPlan {

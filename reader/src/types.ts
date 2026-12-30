@@ -131,6 +131,9 @@ export interface ReaderBacklogEntry {
   historical?: boolean;
 }
 
+/** Number of recent lines kept in the reader backlog across sections. */
+export const READER_BACKLOG_LIMIT = 30;
+
 export interface ReaderSettings {
   textSpeed: number;
   bgmVolume: number;
