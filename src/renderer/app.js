@@ -45,6 +45,17 @@ const CATALOG_CHAPTER_ALIASES = new Map([
   [406, { parentWarId: 401, questId: 4000600 }]
 ]);
 
+const CHAPTER_PICKER_CATEGORIES = [
+  { key: 'part1', label: '第一部', title: '第一部 特异点', description: '特异点F ～ 终局特异点' },
+  { key: 'part15', label: '1.5', title: '1.5 亚种特异点', description: '新宿 ～ 塞勒姆' },
+  { key: 'part2', label: '第二部', title: '第二部 异闻带', description: '序章 ～ Lostbelt No.7' },
+  { key: 'ordeal', label: '奏章 / 终章', title: '奏章与终章', description: '奏章序 ～ 终章' },
+  { key: 'event', label: '活动与支线', title: '活动与支线', description: '限时活动、支线与其他章节' }
+];
+const CHAPTER_PICKER_CATEGORY_BY_KEY = new Map(
+  CHAPTER_PICKER_CATEGORIES.map((category) => [category.key, category])
+);
+
 const $ = (id) => document.getElementById(id);
 
 let toastTimer = null;
@@ -325,31 +336,19 @@ function refreshChapterSelectLabels() {
   const prevVal = sel.value || String(app.warId);
   sel.innerHTML = '';
 
-  const mains = localIndex.warCatalog.filter((c) => c.isMain);
-  const events = localIndex.warCatalog.filter((c) => !c.isMain);
-
-  const mainGroup = document.createElement('optgroup');
-  mainGroup.label = `主线剧情（共 ${mains.length} 章）`;
-  mains.forEach((ch) => {
-    const opt = document.createElement('option');
-    opt.value = String(ch.id);
-    const tag = isChapterDownloaded(ch.id) ? ' [离线]' : '';
-    opt.textContent = `${ch.longName} (${ch.id})${tag}`;
-    mainGroup.appendChild(opt);
-  });
-  sel.appendChild(mainGroup);
-
-  if (events.length > 0) {
-    const evGroup = document.createElement('optgroup');
-    evGroup.label = `活动与支线（共 ${events.length} 个）`;
-    events.forEach((ch) => {
+  for (const category of CHAPTER_PICKER_CATEGORIES) {
+    const chapters = getChapterPickerChapters(category.key);
+    if (chapters.length === 0) continue;
+    const group = document.createElement('optgroup');
+    group.label = `${category.title}（${chapters.length}）`;
+    chapters.forEach((ch) => {
       const opt = document.createElement('option');
       opt.value = String(ch.id);
       const tag = isChapterDownloaded(ch.id) ? ' [离线]' : '';
-      opt.textContent = `${ch.longName} (${ch.id})${tag}`;
-      evGroup.appendChild(opt);
+      opt.textContent = `${ch.longName || ch.name || `War ${ch.id}`} (${ch.id})${tag}`;
+      group.appendChild(opt);
     });
-    sel.appendChild(evGroup);
+    sel.appendChild(group);
   }
 
   if ([...sel.options].some((o) => o.value === prevVal)) {
@@ -4557,80 +4556,400 @@ async function continueFromAutoSave() {
   await loadFromSaveRecord(autoSave, '📂 已从自动存档继续');
 }
 
-function renderChapterPickerGroup(title, chapters) {
-  if (chapters.length === 0) return '';
-  const cards = chapters.map((chapter) => {
-    const warId = Number(chapter.id);
-    const progress = getChapterProgress(warId);
-    const downloaded = isChapterDownloaded(warId);
-    const completed = progress
-      ? (progress.completedSections !== undefined && progress.completedSections !== null
-        ? progress.completedSections
-        : (Array.isArray(progress.completedQuestIds) ? progress.completedQuestIds.length : 0))
-      : 0;
-    const total = progress && (progress.totalSections || progress.totalQuests) ? (progress.totalSections || progress.totalQuests) : 0;
-    const lastLabel = progress && progress.lastQuestSectionLabel ? progress.lastQuestSectionLabel : '';
-    const progressText = progress
-      ? `上次读到：${lastLabel
-        ? `${escapeHtml(lastLabel)}${progress.lastQuestName && progress.lastQuestName !== lastLabel ? `「${escapeHtml(progress.lastQuestName)}」` : ''}`
-        : (progress.lastQuestName
-          ? `「${escapeHtml(progress.lastQuestName)}」`
-          : `第 ${(progress.lastQuestIdx || 0) + 1} 节`)}`
-      : '尚无阅读进度';
-    const badge = downloaded
-      ? '<span class="chapter-picker-badge offline">已离线</span>'
-      : '<span class="chapter-picker-badge">在线可读</span>';
-    const actions = progress
-      ? `<button class="primary" data-chapter-action="resume" data-war-id="${warId}">继续阅读</button>
-         <button data-chapter-action="start" data-war-id="${warId}">从头开始</button>`
-      : `<button class="primary" data-chapter-action="start" data-war-id="${warId}">开始阅读</button>`;
-    return `
-      <div class="chapter-picker-card">
-        <div class="chapter-picker-head">
-          <div>
-            <div class="chapter-picker-name">${escapeHtml(chapter.longName || chapter.name || `War ${warId}`)}</div>
-            <div class="chapter-picker-id">war_id ${warId}</div>
-          </div>
+let chapterPickerState = null;
+let chapterPickerRequestVersion = 0;
+
+function chapterPickerCategoryKey(chapter) {
+  const key = chapter && chapter.category;
+  if (CHAPTER_PICKER_CATEGORY_BY_KEY.has(key)) return key;
+  return chapter && chapter.isMain ? 'ordeal' : 'event';
+}
+
+function hasChapterPickerEventName(chapter) {
+  const name = String((chapter && (chapter.longName || chapter.name)) || '').trim();
+  return Boolean(name) && name !== '-' && name !== '—';
+}
+
+function getChapterPickerChapters(categoryKey) {
+  return localIndex.warCatalog
+    .filter((chapter) => chapterPickerCategoryKey(chapter) === categoryKey)
+    .filter((chapter) => categoryKey !== 'event' || hasChapterPickerEventName(chapter))
+    .sort((a, b) => (
+      categoryKey === 'event'
+        ? Number(b.id) - Number(a.id)
+        : Number(a.id) - Number(b.id)
+    ));
+}
+
+function getChapterPickerInitialCategory() {
+  const autoSave = localIndex.saves && localIndex.saves.autoSave;
+  const recent = Object.values(localIndex.readingProgress || {})
+    .filter((progress) => progress && progress.warId)
+    .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))[0];
+  const candidates = [autoSave && autoSave.warId, recent && recent.warId, app.warId];
+  for (const warId of candidates) {
+    const chapter = localIndex.warCatalog.find((item) => Number(item.id) === Number(warId));
+    if (chapter) return chapterPickerCategoryKey(chapter);
+  }
+  return 'part1';
+}
+
+function formatChapterPickerLastRead(progress) {
+  if (!progress) return '尚无阅读进度';
+  const lastLabel = progress.lastQuestSectionLabel || '';
+  if (lastLabel) {
+    return `上次读到：${escapeHtml(lastLabel)}${progress.lastQuestName && progress.lastQuestName !== lastLabel ? `「${escapeHtml(progress.lastQuestName)}」` : ''}`;
+  }
+  if (progress.lastQuestName) return `上次读到：「${escapeHtml(progress.lastQuestName)}」`;
+  return `上次读到：第 ${(progress.lastQuestIdx || 0) + 1} 节`;
+}
+
+function getChapterPickerCompletion(progress) {
+  if (!progress) return { completed: 0, total: 0 };
+  const completed = progress.completedSections !== undefined && progress.completedSections !== null
+    ? Number(progress.completedSections) || 0
+    : (Array.isArray(progress.completedQuestIds) ? progress.completedQuestIds.length : 0);
+  const total = Number(progress.totalSections || progress.totalQuests) || 0;
+  return { completed, total };
+}
+
+function escapeChapterPickerAttribute(value) {
+  return escapeHtml(value || '').replace(/"/g, '&quot;');
+}
+
+function renderChapterPickerTabs() {
+  return CHAPTER_PICKER_CATEGORIES.map((category) => {
+    const count = getChapterPickerChapters(category.key).length;
+    const active = chapterPickerState.category === category.key;
+    return `<button type="button" class="chapter-picker-tab${active ? ' active' : ''}" data-chapter-tab="${category.key}" role="tab" aria-selected="${active ? 'true' : 'false'}">${escapeHtml(category.label)}<span class="chapter-picker-tab-count">${count}</span></button>`;
+  }).join('');
+}
+
+function renderChapterPickerCard(chapter) {
+  const warId = Number(chapter.id);
+  const progress = getChapterProgress(warId);
+  const downloaded = isChapterDownloaded(warId);
+  const { completed, total } = getChapterPickerCompletion(progress);
+  const progressText = formatChapterPickerLastRead(progress);
+  const completedText = completed && total ? ` · 已完成 ${completed}/${total} 节` : '';
+  const badge = downloaded
+    ? '<span class="chapter-picker-badge offline">已离线</span>'
+    : '<span class="chapter-picker-badge">在线可读</span>';
+  const actions = progress
+    ? `<button class="primary" type="button" data-chapter-action="resume" data-war-id="${warId}">继续阅读</button>
+       <button type="button" data-chapter-action="sections" data-war-id="${warId}">选择小节</button>
+       <button type="button" data-chapter-action="start" data-war-id="${warId}">从头开始</button>`
+    : `<button class="primary" type="button" data-chapter-action="sections" data-war-id="${warId}">选择小节</button>
+       <button type="button" data-chapter-action="start" data-war-id="${warId}">开始阅读</button>`;
+  return `
+    <div class="chapter-picker-card">
+      <div class="chapter-picker-head">
+        <div>
+          <div class="chapter-picker-name">${escapeHtml(chapter.longName || chapter.name || `War ${warId}`)}</div>
+          <div class="chapter-picker-id">war_id ${warId}</div>
+        </div>
+        ${badge}
+      </div>
+      <div class="chapter-picker-meta">${progressText}${completedText}</div>
+      <div class="chapter-picker-actions">${actions}</div>
+    </div>`;
+}
+
+function renderChapterPickerResults() {
+  const state = chapterPickerState;
+  if (!state) return '';
+  const all = getChapterPickerChapters(state.category);
+  const query = String(state.search || '').trim().toLowerCase();
+  const chapters = query
+    ? all.filter((chapter) => `${chapter.name || ''} ${chapter.longName || ''} ${chapter.id}`.toLowerCase().includes(query))
+    : all;
+  const countLabel = query ? `匹配 ${chapters.length} / ${all.length} 章` : `共 ${chapters.length} 章`;
+  return `
+    <div class="chapter-picker-result-count">${countLabel}</div>
+    ${chapters.length > 0
+      ? `<div class="chapter-picker-grid">${chapters.map((chapter) => renderChapterPickerCard(chapter)).join('')}</div>`
+      : '<div class="chapter-picker-empty">没有匹配的章节。</div>'}`;
+}
+
+function renderChapterPickerChaptersView() {
+  const state = chapterPickerState;
+  const category = CHAPTER_PICKER_CATEGORY_BY_KEY.get(state.category) || CHAPTER_PICKER_CATEGORIES[0];
+  return `
+    <div class="chapter-picker">
+      <div class="chapter-picker-tip">先按“部 / 分类”筛选章节，再进入章节选择小节；小节可以直接从该节开始阅读。</div>
+      <div class="chapter-picker-tabs" role="tablist">${renderChapterPickerTabs()}</div>
+      <div class="chapter-picker-toolbar">
+        <div>
+          <div class="chapter-picker-category-title">${escapeHtml(category.title)}</div>
+          <div class="chapter-picker-category-desc">${escapeHtml(category.description)}</div>
+        </div>
+        <input id="chapter-picker-search" class="chapter-picker-search" type="search" value="${escapeChapterPickerAttribute(state.search)}" placeholder="搜索章节名或 war_id…" autocomplete="off" spellcheck="false" />
+      </div>
+      <div id="chapter-picker-results">${renderChapterPickerResults()}</div>
+    </div>`;
+}
+
+function getChapterPickerSectionSummary(progress, sections) {
+  const ids = new Set(Array.isArray(progress && progress.completedQuestIds) ? progress.completedQuestIds.map(Number) : []);
+  const primary = sections.filter((quest) => quest.isPrimarySection);
+  const targets = primary.length > 0 ? primary : sections;
+  const completed = progress && progress.completedSections !== undefined && progress.completedSections !== null
+    ? Number(progress.completedSections) || 0
+    : targets.filter((quest) => ids.has(Number(quest.id))).length;
+  const total = Number(progress && (progress.totalSections || progress.totalQuests)) || targets.length;
+  return { ids, completed, total };
+}
+
+function renderChapterPickerSectionRow(quest, index, summary, progress, targetWarId) {
+  const completed = summary.ids.has(Number(quest.id));
+  const lastRead = Boolean(progress && progress.lastQuestId !== undefined && progress.lastQuestId !== null && Number(progress.lastQuestId) === Number(quest.id));
+  const fallbackLabel = `第 ${index + 1} 节`;
+  const label = quest.catalogLabel || fallbackLabel;
+  const name = quest.name && quest.name !== label ? quest.name : '';
+  const status = lastRead ? '上次读到' : completed ? '已读' : '从本节开始';
+  const classes = [
+    'chapter-picker-section-row',
+    completed ? 'completed' : '',
+    lastRead ? 'current' : '',
+    quest.isPrelude ? 'prelude' : '',
+    quest.isAuxiliary ? 'auxiliary' : ''
+  ].filter(Boolean).join(' ');
+  return `<button type="button" class="${classes}" data-chapter-section-id="${Number(quest.id)}" data-war-id="${Number(targetWarId)}">
+    <span class="chapter-picker-section-index">${escapeHtml(label)}</span>
+    <span class="chapter-picker-section-name">${escapeHtml(name || label)}</span>
+    <span class="chapter-picker-section-status">${status}</span>
+  </button>`;
+}
+
+function renderChapterPickerSectionsView() {
+  const state = chapterPickerState;
+  const sourceTitle = state.sourceChapter
+    ? (state.sourceChapter.longName || state.sourceChapter.name || `War ${state.sourceWarId}`)
+    : `War ${state.sourceWarId}`;
+  const sections = Array.isArray(state.sections) ? state.sections : [];
+  const targetWarId = state.targetWarId;
+  const progress = targetWarId ? getChapterProgress(targetWarId) : null;
+  const summary = getChapterPickerSectionSummary(progress, sections);
+  const targetWar = state.targetWar;
+  const targetName = targetWar ? (targetWar.longName || targetWar.name || '') : '';
+  const category = CHAPTER_PICKER_CATEGORY_BY_KEY.get(state.category);
+  const downloaded = targetWarId ? isChapterDownloaded(targetWarId) : false;
+  const badge = targetWarId
+    ? (downloaded ? '<span class="chapter-picker-badge offline">已离线</span>' : '<span class="chapter-picker-badge">在线可读</span>')
+    : '';
+  const progressText = progress && sections.length > 0
+    ? `已读 ${summary.completed}/${summary.total} 节${summary.total > 0 ? ` (${Math.round(summary.completed / summary.total * 100)}%)` : ''}`
+    : (progress ? '已有阅读记录' : '尚无阅读进度');
+  const redirected = targetWarId && Number(state.sourceWarId) !== Number(targetWarId);
+  const redirectNote = redirected
+    ? `<div class="chapter-picker-redirect-note">「${escapeHtml(sourceTitle)}」是章节入口，实际小节来自 war_id ${targetWarId}${targetName ? `「${escapeHtml(targetName)}」` : ''}。</div>`
+    : '';
+  const sectionActions = targetWarId && sections.length > 0 && !state.loading && !state.error
+    ? `<div class="chapter-picker-section-actions">
+        ${progress ? `<button class="primary" type="button" data-chapter-action="resume" data-war-id="${targetWarId}">继续上次</button>` : ''}
+        <button type="button" data-chapter-action="start" data-war-id="${targetWarId}">从本章开头开始</button>
+      </div>`
+    : '';
+  let content = '';
+  if (state.loading) {
+    content = '<div class="chapter-picker-empty">正在读取章节小节…</div>';
+  } else if (state.error) {
+    content = `<div class="chapter-picker-error"><div>${escapeHtml(state.error)}</div>${state.sourceWarId ? '<button type="button" data-chapter-picker-retry>重试</button>' : ''}</div>`;
+  } else if (sections.length === 0) {
+    content = '<div class="chapter-picker-empty">该章节没有可阅读的小节（可能只有战斗关卡或为入口占位）。</div>';
+  } else {
+    content = `<div class="chapter-picker-section-list">
+      ${sections.map((quest, index) => renderChapterPickerSectionRow(quest, index, summary, progress, targetWarId)).join('')}
+    </div>`;
+  }
+  return `
+    <div class="chapter-picker">
+      <div class="chapter-picker-sections-head">
+        <div class="chapter-picker-sections-bar">
+          <button type="button" class="chapter-picker-back" data-chapter-picker-back>← 返回章节列表</button>
           ${badge}
         </div>
-        <div class="chapter-picker-meta">${progressText}${completed && total ? ` · 已完成 ${completed}/${total} 节` : ''}</div>
-        <div class="chapter-picker-actions">${actions}</div>
-      </div>`;
-  }).join('');
-  return `<section class="chapter-picker-group">
-    <div class="chapter-picker-group-title">${escapeHtml(title)}</div>
-    <div class="chapter-picker-grid">${cards}</div>
-  </section>`;
+        <div class="chapter-picker-sections-title">${escapeHtml(sourceTitle)}</div>
+        <div class="chapter-picker-sections-meta">war_id ${state.sourceWarId}${redirected ? ` → ${targetWarId}` : ''}${category ? ` · ${escapeHtml(category.title)}` : ''}</div>
+        <div class="chapter-picker-sections-meta">${escapeHtml(progressText)}</div>
+      </div>
+      ${redirectNote}
+      ${sectionActions}
+      ${content}
+    </div>`;
+}
+
+async function loadChapterPickerWar(warId, depth = 0) {
+  let war = null;
+  if (desktop) war = await desktop.getLocalWar(Number(warId));
+  if (!war) {
+    if (localIndex.offlineOnly) {
+      throw new Error('该章节尚未下载到本地，无法读取小节列表。请先关闭纯离线模式并下载本章。');
+    }
+    const response = await fetch(`${API_BASE}/war/${warId}`);
+    if (!response.ok) throw new Error(`读取章节失败：HTTP ${response.status}`);
+    war = await response.json();
+  }
+  const sections = buildWarQuestCatalog(war);
+  if (sections.length > 0 || depth >= 3) return { war, sections };
+  const alias = getChapterAlias(warId);
+  const parentWarId = Number(war.parentWarId) || Number(alias && alias.parentWarId) || 0;
+  if (!parentWarId || parentWarId === Number(warId)) return { war, sections };
+  const parent = await loadChapterPickerWar(parentWarId, depth + 1);
+  return { war: parent.war, sections: parent.sections };
+}
+
+function renderChapterPickerModal() {
+  if (!chapterPickerState) return;
+  $('modal-title').textContent = chapterPickerState.view === 'sections'
+    ? '📖 章节选择 · 小节'
+    : '📖 章节选择';
+  $('modal-body').innerHTML = chapterPickerState.view === 'sections'
+    ? renderChapterPickerSectionsView()
+    : renderChapterPickerChaptersView();
+  $('modal-backdrop').style.display = 'flex';
+  bindChapterPickerEvents();
+}
+
+function showChapterPickerChapters() {
+  if (!chapterPickerState) return;
+  chapterPickerRequestVersion += 1;
+  const scrollTop = chapterPickerState.chaptersScrollTop || 0;
+  chapterPickerState.view = 'chapters';
+  chapterPickerState.sourceWarId = null;
+  chapterPickerState.sourceChapter = null;
+  chapterPickerState.targetWarId = null;
+  chapterPickerState.targetWar = null;
+  chapterPickerState.sections = [];
+  chapterPickerState.loading = false;
+  chapterPickerState.error = '';
+  renderChapterPickerModal();
+  $('modal-body').scrollTop = scrollTop;
+}
+
+function openChapterPickerSections(warId) {
+  if (!chapterPickerState) return;
+  const numericWarId = Number(warId);
+  const sourceChapter = localIndex.warCatalog.find((chapter) => Number(chapter.id) === numericWarId) || null;
+  const previousScroll = chapterPickerState.view === 'chapters'
+    ? ($('modal-body').scrollTop || 0)
+    : (chapterPickerState.chaptersScrollTop || 0);
+  chapterPickerRequestVersion += 1;
+  const requestVersion = chapterPickerRequestVersion;
+  chapterPickerState = {
+    ...chapterPickerState,
+    view: 'sections',
+    chaptersScrollTop: previousScroll,
+    sourceWarId: numericWarId,
+    sourceChapter,
+    targetWarId: null,
+    targetWar: null,
+    sections: [],
+    loading: true,
+    error: ''
+  };
+  renderChapterPickerModal();
+  $('modal-body').scrollTop = 0;
+  loadChapterPickerWar(numericWarId).then((loaded) => {
+    if (requestVersion !== chapterPickerRequestVersion || !chapterPickerState || chapterPickerState.view !== 'sections') return;
+    chapterPickerState.targetWarId = Number(loaded.war && loaded.war.id) || Number(loaded.war && loaded.war.parentWarId) || numericWarId;
+    chapterPickerState.targetWar = loaded.war || null;
+    chapterPickerState.sections = Array.isArray(loaded.sections) ? loaded.sections : [];
+    chapterPickerState.loading = false;
+    chapterPickerState.error = '';
+    if ($('modal-backdrop').style.display !== 'flex') return;
+    renderChapterPickerModal();
+    $('modal-body').scrollTop = 0;
+  }).catch((error) => {
+    if (requestVersion !== chapterPickerRequestVersion || !chapterPickerState || chapterPickerState.view !== 'sections') return;
+    chapterPickerState.loading = false;
+    chapterPickerState.error = error && error.message ? error.message : String(error || '无法读取章节小节');
+    if ($('modal-backdrop').style.display !== 'flex') return;
+    renderChapterPickerModal();
+    $('modal-body').scrollTop = 0;
+  });
+}
+
+function bindChapterPickerEvents() {
+  if (!chapterPickerState) return;
+  const root = $('modal-body').querySelector('.chapter-picker');
+  if (!root) return;
+  root.addEventListener('click', (event) => {
+    const target = event.target && event.target.closest
+      ? event.target.closest('[data-chapter-tab], [data-chapter-action], [data-chapter-section-id], [data-chapter-picker-back], [data-chapter-picker-retry]')
+      : null;
+    if (!target || !chapterPickerState) return;
+    if (target.dataset.chapterTab) {
+      const category = target.dataset.chapterTab;
+      if (!CHAPTER_PICKER_CATEGORY_BY_KEY.has(category)) return;
+      chapterPickerState.category = category;
+      chapterPickerState.search = '';
+      showChapterPickerChapters();
+      $('modal-body').scrollTop = 0;
+      return;
+    }
+    if (target.hasAttribute('data-chapter-picker-back')) {
+      showChapterPickerChapters();
+      return;
+    }
+    if (target.hasAttribute('data-chapter-picker-retry')) {
+      if (chapterPickerState.sourceWarId) openChapterPickerSections(chapterPickerState.sourceWarId);
+      return;
+    }
+    if (target.dataset.chapterSectionId) {
+      if (app.isTransitioning) return;
+      const warId = Number(target.dataset.warId);
+      const questId = Number(target.dataset.chapterSectionId);
+      $('modal-backdrop').style.display = 'none';
+      startGameFromTitle(warId, 0, 0, '', { startQuestId: questId });
+      return;
+    }
+    const action = target.dataset.chapterAction;
+    if (!action) return;
+    const warId = Number(target.dataset.warId);
+    if (action === 'sections') {
+      openChapterPickerSections(warId);
+      return;
+    }
+    if (app.isTransitioning) return;
+    $('modal-backdrop').style.display = 'none';
+    if (action === 'resume') {
+      const progress = getChapterProgress(warId);
+      const startInfo = getResumeStartInfo(warId, progress);
+      startGameFromTitle(warId, startInfo.startQuestIdx, startInfo.startStepPtr, '', startInfo);
+    } else if (action === 'start') {
+      startGameFromTitle(warId, 0, 0);
+    }
+  });
+  const search = root.querySelector('#chapter-picker-search');
+  if (search) {
+    search.addEventListener('input', () => {
+      if (!chapterPickerState) return;
+      chapterPickerState.search = search.value;
+      const results = root.querySelector('#chapter-picker-results');
+      if (results) results.innerHTML = renderChapterPickerResults();
+    });
+  }
 }
 
 function openChapterPicker() {
   if (app.isTransitioning) return;
-  const mains = localIndex.warCatalog.filter((item) => item.isMain);
-  const others = localIndex.warCatalog.filter((item) => !item.isMain);
-  const html = `
-    <div class="chapter-picker">
-      <div class="chapter-picker-tip">选择章节开始阅读；有阅读记录的章节可以继续上次进度，也可以从头开始。</div>
-      ${renderChapterPickerGroup(`主线剧情（${mains.length} 章）`, mains)}
-      ${renderChapterPickerGroup(`活动与支线（${others.length} 个）`, others)}
-      ${mains.length === 0 && others.length === 0 ? '<div class="chapter-picker-empty">暂无可用章节。</div>' : ''}
-    </div>`;
-  openModal('📖 章节选择', html);
-  $('modal-body').querySelectorAll('[data-chapter-action]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const warId = Number(btn.dataset.warId);
-      const resume = btn.dataset.chapterAction === 'resume';
-      const progress = getChapterProgress(warId);
-      const startInfo = resume ? getResumeStartInfo(warId, progress) : { startQuestIdx: 0, startStepPtr: 0 };
-      $('modal-backdrop').style.display = 'none';
-      startGameFromTitle(
-        warId,
-        startInfo.startQuestIdx,
-        startInfo.startStepPtr,
-        '',
-        startInfo
-      );
-    });
-  });
+  chapterPickerRequestVersion += 1;
+  chapterPickerState = {
+    view: 'chapters',
+    category: getChapterPickerInitialCategory(),
+    search: '',
+    chaptersScrollTop: 0,
+    sourceWarId: null,
+    sourceChapter: null,
+    targetWarId: null,
+    targetWar: null,
+    sections: [],
+    loading: false,
+    error: ''
+  };
+  renderChapterPickerModal();
+  $('modal-body').scrollTop = 0;
 }
 
 async function returnToTitle() {
