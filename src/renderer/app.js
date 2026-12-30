@@ -3682,8 +3682,8 @@ function openDownloadManager() {
 // ==========================================
 function parseScriptAssetUsages(rawText) {
   const text = String(rawText || '');
-  const deps = { backs: new Set(), charas: new Set(), bgms: new Set(), images: new Set(), movies: new Set() };
-  const usages = { backs: new Map(), charas: new Map(), bgms: new Map(), images: new Map(), movies: new Map() };
+  const deps = { backs: new Set(), charas: new Set(), bgms: new Set(), images: new Set(), movies: new Set(), sounds: new Set() };
+  const usages = { backs: new Map(), charas: new Map(), bgms: new Map(), images: new Map(), movies: new Map(), sounds: new Map() };
   const lines = text.split(/\r?\n/);
   const pushUsage = (kind, key, matchIndex) => {
     const lineNumber = text.slice(0, matchIndex).split('\n').length;
@@ -3746,6 +3746,12 @@ function parseScriptAssetUsages(rawText) {
       if (movieName && /^[A-Za-z0-9_.-]+$/.test(movieName)) {
         kind = 'movies';
         key = movieName;
+      }
+    } else if (/^(se|cueSe)(Loop|Continue)?$/.test(cmd)) {
+      const soundName = cmd.startsWith('cueSe') ? (args[1] && args[1].trim()) : (args[0] && args[0].trim());
+      if (soundName && /^[A-Za-z0-9_.-]+$/.test(soundName)) {
+        kind = 'sounds';
+        key = soundName;
       }
     }
     if (!kind) continue;
@@ -3826,8 +3832,8 @@ async function buildChapterMissingReport(warId) {
   const entries = [...scriptQuests.entries()];
   const texts = await Promise.all(entries.map(([scriptId]) => desktop.getLocalScript(scriptId)));
   const missing = [];
-  const allDeps = { backs: new Set(), charas: new Set(), bgms: new Set(), images: new Set(), movies: new Set() };
-  const allUsages = { backs: new Map(), charas: new Map(), bgms: new Map(), images: new Map(), movies: new Map() };
+  const allDeps = { backs: new Set(), charas: new Set(), bgms: new Set(), images: new Set(), movies: new Set(), sounds: new Set() };
+  const allUsages = { backs: new Map(), charas: new Map(), bgms: new Map(), images: new Map(), movies: new Map(), sounds: new Map() };
   const scriptLines = new Map();
 
   for (let i = 0; i < entries.length; i += 1) {
@@ -3898,6 +3904,14 @@ async function buildChapterMissingReport(warId) {
       label: `BGM ${rawTrack}`,
       relPath: `assets/Bgm/${upperKey}.mp3`,
       usages: allUsages.bgms.get(rawTrack) || []
+    });
+  }
+  for (const soundName of allDeps.sounds) {
+    addJob({
+      kind: 'se',
+      label: `音效 ${soundName}`,
+      relPath: `assets/Se/${soundName}.mp3`,
+      usages: allUsages.sounds.get(soundName) || []
     });
   }
 
@@ -4466,7 +4480,6 @@ function setGameUiInert(inert) {
 function refreshTitleScreen() {
   const hint = $('title-hint');
   if (!hint) return;
-  const anySave = hasAnySave();
   const autoSave = localIndex.saves && localIndex.saves.autoSave;
   $('btn-title-new').disabled = titleBusy;
   $('btn-title-continue').disabled = titleBusy || !autoSave;
@@ -4479,18 +4492,8 @@ function refreshTitleScreen() {
 
   if (titleNotice) {
     hint.textContent = titleNotice;
-  } else if (autoSave) {
-    const autoLabel = autoSave.questSectionLabel || '';
-    const questPart = autoLabel
-      ? `${autoLabel}${autoSave.questName && autoSave.questName !== autoLabel ? ` · ${autoSave.questName}` : ''}`
-      : (autoSave.questName
-        ? `${autoSave.questName} · 第 ${(autoSave.questIdx || 0) + 1} 节`
-        : `第 ${(autoSave.questIdx || 0) + 1} 节`);
-    hint.textContent = `自动存档：${questPart}`;
-  } else if (anySave) {
-    hint.textContent = '没有自动存档，可进入「存档管理」读取其他存档。';
-  } else if (!anySave) {
-    hint.textContent = '未检测到存档，请从“新游戏”或“章节选择”开始故事。';
+  } else {
+    hint.textContent = '';
   }
 }
 
