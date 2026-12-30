@@ -34,10 +34,14 @@ export function executeSoundCommand(ins: Instruction, ctx: CommandContext): bool
   } else if (action === "Volume" || action === "ContinueVolume") {
     ctx.emitAudio({ kind: "volume", channel, name: p[0], duration: sec(p[1], 0), volume: n(p[2], 1), continueOnly: action === "ContinueVolume", ...(action === "ContinueVolume" && p[3] !== undefined ? { continueId: n(p[3]) } : {}) });
   } else {
-    const continuation = action === "Continue", offset = cue ? 1 : 0, args = p.slice(offset + 1, continuation ? -1 : undefined);
+    // tVoice / tVoiceUser use the same display as cueVoice:
+    //   [tVoice <sheet> <cue>] -> sheet = p[0], name = p[1]
+    // while plain [voice <name>] stores the whole id in p[0].
+    const hasSheet = cue || family === "tVoice" || family === "tVoiceUser";
+    const continuation = action === "Continue", offset = hasSheet ? 1 : 0, args = p.slice(offset + 1, continuation ? -1 : undefined);
     const volume = args.length >= 2 ? n(args[1], 1) : n(args[0], 1), fade = args.length >= 2 ? sec(args[0], 0) : 0;
     if (!p[offset]) { ctx.diagnose(tag, "parameter error"); return true; }
-    ctx.emitAudio({ kind: "play", channel, name: p[offset], ...(cue ? { sheet: p[0] } : {}), ...(continuation ? { continueId: n(p.at(-1)) } : {}), loop: action === "Loop", volume, fadeIn: fade });
+    ctx.emitAudio({ kind: "play", channel, name: p[offset], ...(hasSheet ? { sheet: p[0] } : {}), ...(continuation ? { continueId: n(p.at(-1)) } : {}), loop: action === "Loop", volume, fadeIn: fade });
   }
   return true;
 }

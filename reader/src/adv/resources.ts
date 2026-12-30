@@ -70,3 +70,25 @@ export function figureResourceCandidates(name: string): string[] {
   const base = name.replace(/^Form\/[^/]+\//, "");
   return [...new Set([name, base, "1000000"])];
 }
+
+/**
+ * Plain `[voice NP_...]` / `[voice 700900_0_S010]` commands reference an Atlas
+ * voice id, while the CDN stores it under an Audio sheet derived from the id.
+ * `tVoice` / `cueVoice` already carry the sheet explicitly.
+ */
+export function voiceCue(rawName: string): { sheet: string; cue: string } | null {
+  const name = String(rawName || "").trim().replace(/^"(.*)"$/, "$1");
+  const parts = name.split("_");
+  if (parts.length < 3) return null;
+  if (parts[0] === "NP") {
+    return { sheet: `NoblePhantasm_${parts[1]}`, cue: name };
+  }
+  const servantId = parts[0];
+  const cue = name.split("_").slice(1).join("_");
+  const head = parts[2];
+  if (head.length === 4 && ["B05", "B06", "B07", "B80", "B81", "B82"].includes(head.slice(0, 3))) {
+    return { sheet: `NoblePhantasm_${servantId}`, cue };
+  }
+  if (head.startsWith("B")) return { sheet: `Servants_${servantId}`, cue };
+  return { sheet: `ChrVoice_${servantId}`, cue };
+}

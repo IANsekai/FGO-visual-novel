@@ -45,6 +45,7 @@ import {
   backgroundUrl,
   fallbackBgmUrl,
 } from "../data/atlas";
+import { voiceCue } from "../adv/resources";
 import { useBgm, type BgmPlaybackSession } from "../hooks/useBgm";
 import type { GameStateProvider } from "../adv/gameState";
 import { useCustomAssetUrl } from "../hooks/useCustomAssetUrl";
@@ -327,9 +328,18 @@ export function ReaderView({
   const oneShotTranslationControllerRef = useRef<AbortController | null>(null);
   const audioDiagnosticTarget = useRef<ScriptExecutor | null>(null);
   const logListRef = useRef<HTMLDivElement>(null);
-  const audioChannels = useMemo(() => new AudioChannels(story.region, (region, channel, name) => (
-    customPackage?.assetUrls.sounds?.[name] ?? (channel === "subBgm" ? customPackage?.assetUrls.bgm[name] || fallbackBgmUrl(region, name) : null)
-  ), name => audioDiagnosticTarget.current?.reportDiagnostic("audio", `音频资源缺失：${name}，静音继续`)), [story.region, customPackage]);
+  const audioChannels = useMemo(() => new AudioChannels(story.region, (region, channel, name) => {
+    const sounds = customPackage?.assetUrls.sounds;
+    const direct = sounds?.[name];
+    if (direct) return direct;
+    if (channel === "voice") {
+      const mapped = voiceCue(name);
+      if (mapped) return sounds?.[`Se/${mapped.sheet}/${mapped.cue}`] ?? null;
+    }
+    if (channel === "jingle") return sounds?.[name] ?? sounds?.[name.toUpperCase()] ?? null;
+    if (channel === "subBgm") return customPackage?.assetUrls.bgm[name] || fallbackBgmUrl(region, name);
+    return null;
+  }, name => audioDiagnosticTarget.current?.reportDiagnostic("audio", `音频资源缺失：${name}，静音继续`)), [story.region, customPackage]);
 
   // ③ Executor-driven playback (docs/FGO_Story_Reader_Standard §1.1 / S-E).
   const effectiveTextSpeed = settings.reduceMotion ? 2 : settings.textSpeed;

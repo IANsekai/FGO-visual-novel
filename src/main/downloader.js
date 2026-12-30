@@ -12,6 +12,27 @@ const ASSET_JP = 'https://static.atlasacademy.io/JP';
 // CN/JP metadata; the JP sheet aligns. Avoid re-downloading the broken file.
 const JP_PREFERRED_CHARACTER_FIGURES = new Set(['1098307500']);
 
+/**
+ * Atlas 的语音目录并不是直接用剧本里的名称：普通 voice 需要按资源 ID
+ * 推导 sheet 和 cue，tVoice 则直接给出 sheet + cue。规则与参考阅读器一致。
+ */
+function mapVoiceCue(rawName) {
+  const name = String(rawName || '').trim().replace(/^"(.*)"$/, '$1');
+  const parts = name.split('_');
+  if (parts.length < 3) return null;
+  if (parts[0] === 'NP') {
+    return { sheet: `NoblePhantasm_${parts[1]}`, cue: name };
+  }
+  const servantId = parts[0];
+  const cue = name.split('_').slice(1).join('_');
+  const head = parts[2];
+  if (head.length === 4 && ['B05', 'B06', 'B07', 'B80', 'B81', 'B82'].includes(head.slice(0, 3))) {
+    return { sheet: `NoblePhantasm_${servantId}`, cue };
+  }
+  if (head.startsWith('B')) return { sheet: `Servants_${servantId}`, cue };
+  return { sheet: `ChrVoice_${servantId}`, cue };
+}
+
 function extractScriptAssets(rawText) {
   const backs = new Set();
   const charas = new Set();
@@ -20,6 +41,8 @@ function extractScriptAssets(rawText) {
   const movies = new Set();
   const sounds = new Set();
   const soundSheets = new Map();
+  const voices = new Set();
+  const voiceCues = new Map();
 
   const regex = /\[([^\]]+)\]/g;
   let match;
@@ -69,16 +92,29 @@ function extractScriptAssets(rawText) {
         const cue = args[1] && args[1].trim();
         if (sheet && cue && /^[A-Za-z0-9_.-]+$/.test(cue)) {
           sounds.add(cue);
-          if (!soundSheets.has(cue)) soundSheets.set(cue, sheet);
+          if (!soundSheets.has(cue)) soundSheets.set(cue, new Set());
+          soundSheets.get(cue).add(sheet);
         }
       } else {
         const soundName = args[0] && args[0].trim();
         if (soundName && /^[A-Za-z0-9_.-]+$/.test(soundName)) sounds.add(soundName);
       }
+    } else if (cmd === 'voice' && args[0]) {
+      const voiceName = args[0].trim();
+      if (voiceName && /^[A-Za-z0-9_.-]+$/.test(voiceName)) voices.add(voiceName);
+    } else if ((cmd === 'tVoice' || cmd === 'tVoiceUser') && args.length >= 2) {
+      const sheet = args[0] && args[0].trim();
+      const cue = args[1] && args[1].trim();
+      if (sheet && cue && /^[A-Za-z0-9_.-]+$/.test(sheet) && /^[A-Za-z0-9_.-]+$/.test(cue)) {
+        voiceCues.set(`${sheet}/${cue}`, { sheet, cue });
+      }
+    } else if (cmd === 'jingle' && args[0]) {
+      const track = args[0].trim();
+      if (track && track.toLowerCase() !== 'stop') bgms.add(track);
     }
   }
 
-  return { backs, charas, bgms, images, movies, sounds, soundSheets };
+  return { backs, charas, bgms, images, movies, sounds, soundSheets, voices, voiceCues };
 }
 
 function classifyWarEntry(war) {
@@ -384,6 +420,8 @@ class ChapterDownloader {
       const allImages = new Set();
       const allMovies = new Set();
       const allSounds = new Map();
+      const allVoices = new Set();
+      const allVoiceCues = new Map();
 
       emit({
         phase: 'scripts',
@@ -408,9 +446,12 @@ class ChapterDownloader {
             deps.images.forEach((img) => allImages.add(img));
             deps.movies.forEach((movie) => allMovies.add(movie));
             deps.sounds.forEach((name) => {
-              const sheet = deps.soundSheets.get(name) || null;
-              if (!allSounds.has(name) || (!allSounds.get(name) && sheet)) allSounds.set(name, sheet);
+              if (!allSounds.has(name)) allSounds.set(name, new Set());
+              const sheets = deps.soundSheets.get(name);
+              if (sheets) sheets.forEach((sheet) => allSounds.get(name).add(sheet));
             });
+            deps.voices.forEach((name) => allVoices.add(name));
+            deps.voiceCues.forEach((item, key) => allVoiceCues.set(key, item));
           }
         }
         return res;
@@ -532,23 +573,48 @@ class ChapterDownloader {
         });
       }
 
-      for (const [soundName, soundSheet] of allSounds) {
+      for (const [soundName, soundSheetSet] of allSounds) {
         const folders = [];
-        if (soundSheet) {
-          const prefix = soundName.split('_')[0];
-          if (/^\d+$/.test(prefix)) folders.push(`SE_${prefix}`);
-          if (!folders.includes(soundSheet)) folders.push(soundSheet);
-        } else {
-          folders.push('SE', 'Battle', 'SE2', 'ResidentSE');
+        const prefix = soundName.split('_')[0];
+        if (/^\d+$/.test(prefix)) folders.push(`SE_${prefix}`);
+        const npMatch = /^NP_(\d+)_/.exec(soundName);
+        if (npMatch) folders.push(`NoblePhantasm_${npMatch[1]}`);
+        for (const sheet of soundSheetSet) folders.push(sheet);
+        for (const fallback of ['SE', 'Battle', 'SE2', 'ResidentSE']) {
+          if (!folders.includes(fallback)) folders.push(fallback);
         }
+        const uniqueFolders = [...new Set(folders)];
         const urls = [];
         for (const regionBase of [ASSET_CN, ASSET_JP]) {
-          for (const folder of folders) urls.push(`${regionBase}/Audio/${folder}/${soundName}.mp3`);
+          for (const folder of uniqueFolders) urls.push(`${regionBase}/Audio/${folder}/${soundName}.mp3`);
         }
         assetJobs.push({
           label: `音效 ${soundName}`,
           relPath: `assets/Se/${soundName}.mp3`,
           urls
+        });
+      }
+
+      // 语音统一保存到 assets/Se/<sheet>/<cue>.mp3。阅读器的音频通道会根据
+      // sheet + cue 查找它；普通 voice 使用 mapVoiceCue 推导，tVoice 直接带表名。
+      const voiceTargets = new Map();
+      for (const rawName of allVoices) {
+        const mapped = mapVoiceCue(rawName);
+        if (!mapped) continue;
+        voiceTargets.set(`${mapped.sheet}/${mapped.cue}`, { ...mapped, label: rawName });
+      }
+      for (const [key, mapped] of allVoiceCues) {
+        if (!voiceTargets.has(key)) voiceTargets.set(key, { ...mapped, label: mapped.cue });
+      }
+      for (const [key, mapped] of voiceTargets) {
+        const relPath = `assets/Se/${mapped.sheet}/${mapped.cue}.mp3`;
+        assetJobs.push({
+          label: `语音 ${key}`,
+          relPath,
+          urls: [
+            `${ASSET_CN}/Audio/${mapped.sheet}/${mapped.cue}.mp3`,
+            `${ASSET_JP}/Audio/${mapped.sheet}/${mapped.cue}.mp3`
+          ]
         });
       }
 
@@ -560,7 +626,7 @@ class ChapterDownloader {
 
       emit({
         phase: 'assets',
-        message: `发现 ${allBacks.size} 张背景、${allCharas.size} 套立绘、${allImages.size} 个特殊图层、${allMovies.size} 段动画、${allBgms.size} 首 BGM、${allSounds.size} 个音效，开始离线保存...`,
+        message: `发现 ${allBacks.size} 张背景、${allCharas.size} 套立绘、${allImages.size} 个特殊图层、${allMovies.size} 段动画、${allBgms.size} 首 BGM、${allSounds.size} 个音效、${voiceTargets.size} 个语音，开始离线保存...`,
         current: 0,
         total: assetJobs.length,
         percent: 20
@@ -618,6 +684,7 @@ class ChapterDownloader {
           movies: allMovies.size,
           bgms: allBgms.size,
           sounds: allSounds.size,
+          voices: voiceTargets.size,
           failed: scriptsFailed + assetsFailed
         },
         bytesApprox: totalBytes,

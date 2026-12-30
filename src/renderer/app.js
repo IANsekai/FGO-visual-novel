@@ -296,6 +296,9 @@ function buildReaderAssetUrls() {
       const track = m[1];
       put('bgm', track, url);
       put('bgm', track.toUpperCase(), url);
+      // [jingle BGM_ENDING_1] 等结尾音乐由阅读器的 jingle 通道从 sounds 表查找。
+      put('sounds', track, url);
+      put('sounds', track.toUpperCase(), url);
       const meta = bgmManager.getTrackMeta(track);
       if (meta && meta.fileName) put('bgm', meta.fileName, url);
       continue;
@@ -303,6 +306,11 @@ function buildReaderAssetUrls() {
     if ((m = /^Movie\/([^/]+)\.(mp4|webm|mov)$/i.exec(rel))) {
       put('movies', m[1], url);
       put('movies', `Movie/${m[1]}`, url);
+      continue;
+    }
+    if ((m = /^Se\/([^/]+)\/([^/]+)\.(mp3|ogg|wav|m4a)$/i.exec(rel))) {
+      put('sounds', `Se/${m[1]}/${m[2]}`, url);
+      put('sounds', `${m[1]}/${m[2]}`, url);
       continue;
     }
     if ((m = /^Se\/([^/]+)\.(mp3|ogg|wav|m4a)$/i.exec(rel))) {
@@ -3680,10 +3688,27 @@ function openDownloadManager() {
 // ==========================================
 // 缺失资源定位：按下载器的依赖规则重建章节资源，并对照本地索引找出真正缺失的文件
 // ==========================================
+function mapVoiceCue(rawName) {
+  const name = String(rawName || '').trim().replace(/^"(.*)"$/, '$1');
+  const parts = name.split('_');
+  if (parts.length < 3) return null;
+  if (parts[0] === 'NP') {
+    return { sheet: `NoblePhantasm_${parts[1]}`, cue: name };
+  }
+  const servantId = parts[0];
+  const cue = name.split('_').slice(1).join('_');
+  const head = parts[2];
+  if (head.length === 4 && ['B05', 'B06', 'B07', 'B80', 'B81', 'B82'].includes(head.slice(0, 3))) {
+    return { sheet: `NoblePhantasm_${servantId}`, cue };
+  }
+  if (head.startsWith('B')) return { sheet: `Servants_${servantId}`, cue };
+  return { sheet: `ChrVoice_${servantId}`, cue };
+}
+
 function parseScriptAssetUsages(rawText) {
   const text = String(rawText || '');
-  const deps = { backs: new Set(), charas: new Set(), bgms: new Set(), images: new Set(), movies: new Set(), sounds: new Set() };
-  const usages = { backs: new Map(), charas: new Map(), bgms: new Map(), images: new Map(), movies: new Map(), sounds: new Map() };
+  const deps = { backs: new Set(), charas: new Set(), bgms: new Set(), images: new Set(), movies: new Set(), sounds: new Set(), voices: new Set() };
+  const usages = { backs: new Map(), charas: new Map(), bgms: new Map(), images: new Map(), movies: new Map(), sounds: new Map(), voices: new Map() };
   const lines = text.split(/\r?\n/);
   const pushUsage = (kind, key, matchIndex) => {
     const lineNumber = text.slice(0, matchIndex).split('\n').length;
@@ -3752,6 +3777,25 @@ function parseScriptAssetUsages(rawText) {
       if (soundName && /^[A-Za-z0-9_.-]+$/.test(soundName)) {
         kind = 'sounds';
         key = soundName;
+      }
+    } else if (cmd === 'voice' && args[0]) {
+      const mapped = mapVoiceCue(args[0].trim());
+      if (mapped) {
+        kind = 'voices';
+        key = `${mapped.sheet}/${mapped.cue}`;
+      }
+    } else if ((cmd === 'tVoice' || cmd === 'tVoiceUser') && args.length >= 2) {
+      const sheet = args[0].trim();
+      const cue = args[1].trim();
+      if (sheet && cue && /^[A-Za-z0-9_.-]+$/.test(sheet) && /^[A-Za-z0-9_.-]+$/.test(cue)) {
+        kind = 'voices';
+        key = `${sheet}/${cue}`;
+      }
+    } else if (cmd === 'jingle' && args[0]) {
+      const track = args[0].trim();
+      if (track && track.toLowerCase() !== 'stop') {
+        kind = 'bgms';
+        key = track;
       }
     }
     if (!kind) continue;
@@ -3832,8 +3876,8 @@ async function buildChapterMissingReport(warId) {
   const entries = [...scriptQuests.entries()];
   const texts = await Promise.all(entries.map(([scriptId]) => desktop.getLocalScript(scriptId)));
   const missing = [];
-  const allDeps = { backs: new Set(), charas: new Set(), bgms: new Set(), images: new Set(), movies: new Set(), sounds: new Set() };
-  const allUsages = { backs: new Map(), charas: new Map(), bgms: new Map(), images: new Map(), movies: new Map(), sounds: new Map() };
+  const allDeps = { backs: new Set(), charas: new Set(), bgms: new Set(), images: new Set(), movies: new Set(), sounds: new Set(), voices: new Set() };
+  const allUsages = { backs: new Map(), charas: new Map(), bgms: new Map(), images: new Map(), movies: new Map(), sounds: new Map(), voices: new Map() };
   const scriptLines = new Map();
 
   for (let i = 0; i < entries.length; i += 1) {
@@ -3912,6 +3956,14 @@ async function buildChapterMissingReport(warId) {
       label: `音效 ${soundName}`,
       relPath: `assets/Se/${soundName}.mp3`,
       usages: allUsages.sounds.get(soundName) || []
+    });
+  }
+  for (const voiceKey of allDeps.voices) {
+    addJob({
+      kind: 'voice',
+      label: `语音 ${voiceKey}`,
+      relPath: `assets/Se/${voiceKey}.mp3`,
+      usages: allUsages.voices.get(voiceKey) || []
     });
   }
 
