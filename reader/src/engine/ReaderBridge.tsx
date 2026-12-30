@@ -11,6 +11,7 @@ import type { ScriptProgram } from "../adv/instruction";
 import type { ChoiceTrail, ReaderBacklogEntry, Region, StoryLaunch } from "../types";
 import type { PreparedCustomPackage, PreparedStory } from "../lib/storyPreparation";
 import readerCss from "../styles.css?inline";
+import readerRuntimeCss from "../adv/runtime.css?inline";
 import { READER_BACKLOG_LIMIT } from "../types";
 
 export interface ReaderScript {
@@ -462,7 +463,10 @@ function openReader(options: OpenReaderOptions) {
   const shadow = host.attachShadow({ mode: "open" });
   const style = document.createElement("style");
   style.dataset.fgoReader = "engine-styles";
-  style.textContent = readerCss;
+  // ReaderBridge owns a shadow root instead of the standalone entry's global
+  // stylesheet, so runtime classes (communication, movies, effects, insertions)
+  // must be injected alongside the main reader styles.
+  style.textContent = `${readerCss}\n${readerRuntimeCss}`;
   shadow.appendChild(style);
   const mount = document.createElement("div");
   mount.id = "fgo-reader-engine-root";
