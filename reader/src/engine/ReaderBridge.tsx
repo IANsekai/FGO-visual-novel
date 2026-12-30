@@ -465,8 +465,12 @@ function openReader(options: OpenReaderOptions) {
   style.dataset.fgoReader = "engine-styles";
   // ReaderBridge owns a shadow root instead of the standalone entry's global
   // stylesheet, so runtime classes (communication, movies, effects, insertions)
-  // must be injected alongside the main reader styles.
-  style.textContent = `${readerCss}\n${readerRuntimeCss}`;
+  // must be injected alongside the main reader styles. `:root` does not match
+  // anything inside a shadow tree, so map the reader's design tokens onto the
+  // shadow host; otherwise every `var(--teal)`/`var(--gold-soft)` resolves empty
+  // (or leaks the host application's unrelated `--gold` value).
+  const shadowReaderCss = readerCss.replace(/:root\b/g, ":host");
+  style.textContent = `${shadowReaderCss}\n${readerRuntimeCss}`;
   shadow.appendChild(style);
   const mount = document.createElement("div");
   mount.id = "fgo-reader-engine-root";
