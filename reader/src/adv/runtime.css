@@ -39,7 +39,7 @@
 .dialogue-box[data-vertical-align="center"] { justify-content: center; }
 .dialogue-box[data-vertical-align="bottom"] { justify-content: flex-end; }
 .dialogue-wrap .dialogue-text { margin-block: 0; }
-.choice-menu[data-centering="false"] { transform: none; top: 18%; }
+.choice-menu[data-centering="false"] { transform: translate(-50%, -50%); top: 45%; }
 .adv-log-text { white-space: pre-wrap; }
 .stage-layer-sprite[data-scale-type="1"] { width: 100%; }
 .stage-layer-sprite[data-scale-type="2"] { width: auto; height: 100%; }

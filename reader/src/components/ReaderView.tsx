@@ -481,7 +481,7 @@ export function ReaderView({
   const translatedSpeakerValue = translatedMode && currentStep?.kind === "message"
     ? translation.translatedSpeaker(currentStep) ?? null
     : null;
-  const displaySpeaker = currentChoice
+  const displaySpeaker = currentChoice && !currentMessage
     ? "回应选择"
     : currentDisplayTranslated && translatedSpeakerValue
       ? translatedSpeakerValue
@@ -1426,7 +1426,6 @@ export function ReaderView({
                     onClick={onOpenSaves}
                   />
                 )}
-                {!snapshot.policy.hideLog && <ToggleButton label="记录" shortcut="L" icon={<MessageSquareText size={16} />} onClick={() => setPanel("log")} />}
                 {japaneseStoryLoaded && (
                   <ToggleButton
                     active={translatedMode}
@@ -1438,7 +1437,6 @@ export function ReaderView({
                     onClick={toggleTranslation}
                   />
                 )}
-                {!snapshot.policy.hideAuto && <ToggleButton active={autoMode} label="自动" shortcut="A" icon={autoMode ? <Pause size={16} /> : <Play size={16} />} onClick={toggleAuto} />}
                 <ToggleButton active={skipMode} label="跳读" shortcut="S" icon={<SkipForward size={16} />} onClick={toggleSkip} disabled={!snapshot.policy.skipAllowed} />
                 <button className={`round-tool ${muted ? "active" : ""}`} onClick={() => { setMuted((value) => !value); setAudioUnlocked(true); }} aria-label={muted ? "恢复声音" : "静音"}>{muted ? <VolumeX size={18} /> : <Volume2 size={18} />}</button>
                 <button className="round-tool" onClick={openSettings} aria-label="设置"><Settings size={18} /></button>
@@ -1459,7 +1457,6 @@ export function ReaderView({
 
             {phase === "choice" && currentChoice && (
               <div className="choice-menu" data-centering={snapshot.policy.selectionCentering} onClick={(event) => event.stopPropagation()}>
-                <p>SELECT RESPONSE</p>
                 {currentChoice.options.map((option, optionIndex) => (
                   <button
                     key={`${option.label}-${optionIndex}`}
@@ -1500,10 +1497,24 @@ export function ReaderView({
                 <div className="dialogue-box" data-vertical-align={snapshot.messageStyle.verticalAlign}>
                   <RuntimeEffects snapshot={snapshot} region={story.region} customPackage={customPackage} scope="message" />
                   <p className="dialogue-text" style={{ lineHeight: snapshot.messageStyle.lineHeight === null ? undefined : `calc(${Math.max(1, snapshot.messageStyle.lineHeight)} * var(--adv-unit))` }}>
-                    {phase === "choice"
+                    {phase === "choice" && !currentMessage
                       ? "请选择你的回应。"
                       : <RichMessageLines lines={displayLines} region={story.region} customPackage={customPackage} />}
                   </p>
+                  <div className="dialogue-quick-actions" onClick={(event) => event.stopPropagation()}>
+                    {!snapshot.policy.hideLog && (
+                      <button type="button" className="dialogue-quick-action" onClick={() => setPanel("log")} title="记录（L）" aria-label="打开记录">
+                        <span className="dialogue-quick-icon"><MessageSquareText size={15} /></span>
+                        <span>记录</span>
+                      </button>
+                    )}
+                    {!snapshot.policy.hideAuto && (
+                      <button type="button" className={`dialogue-quick-action ${autoMode ? "active" : ""}`} onClick={toggleAuto} title="自动播放（A）" aria-label={autoMode ? "暂停自动播放" : "开启自动播放"}>
+                        <span className="dialogue-quick-icon">{autoMode ? <Pause size={15} /> : <Play size={15} />}</span>
+                        <span>自动</span>
+                      </button>
+                    )}
+                  </div>
                   {phase === "message" && textComplete && !translation.preparing && (
                     <span className="advance-indicator" aria-label="继续"><ChevronDown size={20} /></span>
                   )}
