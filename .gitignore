@@ -3,7 +3,7 @@ node_modules/
 dist/
 
 # 本地离线下载的剧情/立绘/音频及个人存档（不上传）
-data/
+/data/
 
 # 系统与日志杂项
 *.log
