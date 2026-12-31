@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "scriptId": "0100000841",
+  "modelId": "cu_chulainn_caster",
+  "entries": [
+    {
+      "scriptId": "0100000841",
+      "dialogueIndex": 2,
+      "cnHash": "1802062f83964f1f3f2636c4f861324b65b9401a",
+      "assetId": "5021001",
+      "modelId": "cu_chulainn_caster",
+      "voiceKey": "3defbce8092d",
+      "audioRelPath": "assets/Voice/cu_chulainn_caster/3defbce8092d.opus",
+      "durationSec": 3.3565
+    },
+    {
+      "scriptId": "0100000841",
+      "dialogueIndex": 3,
+      "cnHash": "122e4a56221e68c031ec9e8a02a0bf6d34f3c2ca",
+      "assetId": "5021001",
+      "modelId": "cu_chulainn_caster",
+      "voiceKey": "c0b85123f616",
+      "audioRelPath": "assets/Voice/cu_chulainn_caster/c0b85123f616.opus",
+      "durationSec": 7.7365
+    },
+    {
+      "scriptId": "0100000841",
+      "dialogueIndex": 4,
+      "cnHash": "a16a92a8476734ae13e79d7a2159dcbe3d95a68e",
+      "assetId": "5021001",
+      "modelId": "cu_chulainn_caster",
+      "voiceKey": "c4419d29460c",
+      "audioRelPath": "assets/Voice/cu_chulainn_caster/c4419d29460c.opus",
+      "durationSec": 1.9865
+    }
+  ]
+}

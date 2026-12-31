@@ -1,0 +1,456 @@
+{
+  "schema_version": 2,
+  "generated_at": "2027-01-01T01:29:41+08:00",
+  "scope": "war_100 main story (31 scripts); current game-playable TTS: Mash 91 + Cu 100 + Fou 22 + Olga 326 + Lev 108 = 647",
+  "supersedes": [
+    "voice_manifest_cast.json",
+    "voice_manifest_emotion_rework.json (v1)"
+  ],
+  "current": true,
+  "target_count": 647,
+  "total_entries": 647,
+  "scripts": {
+    "0100000010": {
+      "entries": 0,
+      "mash": 0,
+      "cu": 0,
+      "olga": 0,
+      "lev": 0,
+      "fou": 0,
+      "modelId": "fuyuki_cast"
+    },
+    "0100000011": {
+      "entries": 118,
+      "mash": 55,
+      "cu": 0,
+      "olga": 3,
+      "lev": 49,
+      "fou": 11,
+      "modelId": "fuyuki_cast"
+    },
+    "0100000110": {
+      "entries": 8,
+      "mash": 6,
+      "cu": 0,
+      "olga": 0,
+      "lev": 0,
+      "fou": 2,
+      "modelId": "fuyuki_cast"
+    },
+    "0100000111": {
+      "entries": 32,
+      "mash": 30,
+      "cu": 0,
+      "olga": 0,
+      "lev": 0,
+      "fou": 2,
+      "modelId": "fuyuki_cast"
+    },
+    "0100000210": {
+      "entries": 3,
+      "mash": 0,
+      "cu": 0,
+      "olga": 3,
+      "lev": 0,
+      "fou": 0,
+      "modelId": "olga_marie"
+    },
+    "0100000211": {
+      "entries": 49,
+      "mash": 0,
+      "cu": 0,
+      "olga": 49,
+      "lev": 0,
+      "fou": 0,
+      "modelId": "olga_marie"
+    },
+    "0100000310": {
+      "entries": 31,
+      "mash": 0,
+      "cu": 0,
+      "olga": 30,
+      "lev": 1,
+      "fou": 0,
+      "modelId": "fuyuki_cast"
+    },
+    "0100000311": {
+      "entries": 100,
+      "mash": 0,
+      "cu": 0,
+      "olga": 91,
+      "lev": 9,
+      "fou": 0,
+      "modelId": "fuyuki_cast"
+    },
+    "0100000320": {
+      "entries": 25,
+      "mash": 0,
+      "cu": 0,
+      "olga": 25,
+      "lev": 0,
+      "fou": 0,
+      "modelId": "olga_marie"
+    },
+    "0100000330": {
+      "entries": 5,
+      "mash": 0,
+      "cu": 0,
+      "olga": 3,
+      "lev": 0,
+      "fou": 2,
+      "modelId": "fuyuki_cast"
+    },
+    "0100000331": {
+      "entries": 3,
+      "mash": 0,
+      "cu": 0,
+      "olga": 3,
+      "lev": 0,
+      "fou": 0,
+      "modelId": "olga_marie"
+    },
+    "0100000410": {
+      "entries": 27,
+      "mash": 0,
+      "cu": 0,
+      "olga": 27,
+      "lev": 0,
+      "fou": 0,
+      "modelId": "olga_marie"
+    },
+    "0100000421": {
+      "entries": 10,
+      "mash": 0,
+      "cu": 0,
+      "olga": 10,
+      "lev": 0,
+      "fou": 0,
+      "modelId": "olga_marie"
+    },
+    "0100000510": {
+      "entries": 4,
+      "mash": 0,
+      "cu": 0,
+      "olga": 4,
+      "lev": 0,
+      "fou": 0,
+      "modelId": "olga_marie"
+    },
+    "0100000520": {
+      "entries": 4,
+      "mash": 0,
+      "cu": 0,
+      "olga": 4,
+      "lev": 0,
+      "fou": 0,
+      "modelId": "olga_marie"
+    },
+    "0100000521": {
+      "entries": 1,
+      "mash": 0,
+      "cu": 0,
+      "olga": 1,
+      "lev": 0,
+      "fou": 0,
+      "modelId": "olga_marie"
+    },
+    "0100000610": {
+      "entries": 2,
+      "mash": 0,
+      "cu": 0,
+      "olga": 2,
+      "lev": 0,
+      "fou": 0,
+      "modelId": "olga_marie"
+    },
+    "0100000611": {
+      "entries": 3,
+      "mash": 0,
+      "cu": 0,
+      "olga": 2,
+      "lev": 0,
+      "fou": 1,
+      "modelId": "fuyuki_cast"
+    },
+    "0100000620": {
+      "entries": 6,
+      "mash": 0,
+      "cu": 6,
+      "olga": 0,
+      "lev": 0,
+      "fou": 0,
+      "modelId": "cu_chulainn_caster"
+    },
+    "0100000621": {
+      "entries": 7,
+      "mash": 0,
+      "cu": 6,
+      "olga": 1,
+      "lev": 0,
+      "fou": 0,
+      "modelId": "fuyuki_cast"
+    },
+    "0100000630": {
+      "entries": 14,
+      "mash": 0,
+      "cu": 10,
+      "olga": 4,
+      "lev": 0,
+      "fou": 0,
+      "modelId": "fuyuki_cast"
+    },
+    "0100000631": {
+      "entries": 19,
+      "mash": 0,
+      "cu": 15,
+      "olga": 4,
+      "lev": 0,
+      "fou": 0,
+      "modelId": "fuyuki_cast"
+    },
+    "0100000810": {
+      "entries": 18,
+      "mash": 0,
+      "cu": 12,
+      "olga": 5,
+      "lev": 0,
+      "fou": 1,
+      "modelId": "fuyuki_cast"
+    },
+    "0100000840": {
+      "entries": 7,
+      "mash": 0,
+      "cu": 6,
+      "olga": 1,
+      "lev": 0,
+      "fou": 0,
+      "modelId": "fuyuki_cast"
+    },
+    "0100000841": {
+      "entries": 3,
+      "mash": 0,
+      "cu": 3,
+      "olga": 0,
+      "lev": 0,
+      "fou": 0,
+      "modelId": "cu_chulainn_caster"
+    },
+    "0100000850": {
+      "entries": 17,
+      "mash": 0,
+      "cu": 8,
+      "olga": 8,
+      "lev": 0,
+      "fou": 1,
+      "modelId": "fuyuki_cast"
+    },
+    "0100000930": {
+      "entries": 14,
+      "mash": 0,
+      "cu": 10,
+      "olga": 4,
+      "lev": 0,
+      "fou": 0,
+      "modelId": "fuyuki_cast"
+    },
+    "0100000931": {
+      "entries": 7,
+      "mash": 0,
+      "cu": 7,
+      "olga": 0,
+      "lev": 0,
+      "fou": 0,
+      "modelId": "cu_chulainn_caster"
+    },
+    "0100001030": {
+      "entries": 22,
+      "mash": 0,
+      "cu": 7,
+      "olga": 15,
+      "lev": 0,
+      "fou": 0,
+      "modelId": "fuyuki_cast"
+    },
+    "0100001110": {
+      "entries": 7,
+      "mash": 0,
+      "cu": 6,
+      "olga": 1,
+      "lev": 0,
+      "fou": 0,
+      "modelId": "fuyuki_cast"
+    },
+    "0100001111": {
+      "entries": 81,
+      "mash": 0,
+      "cu": 4,
+      "olga": 26,
+      "lev": 49,
+      "fou": 2,
+      "modelId": "fuyuki_cast"
+    }
+  },
+  "character_models": {
+    "mash_kyrielight": {
+      "display": "玛修·基列莱特",
+      "selection": "GPT e2 + SoVITS e2, emotion-directed six-emotion reference routing",
+      "gpt_weights": "D:\\dsh-bot\\gpt-sovits\\GPT-SoVITS-v4-nvidia50\\GPT-SoVITS-v4-20250529-nvidia50\\GPT_weights_v4\\mash_800100_v4_ja_b4-e2.ckpt",
+      "sovits_weights": "D:\\dsh-bot\\gpt-sovits\\GPT-SoVITS-v4-nvidia50\\GPT-SoVITS-v4-20250529-nvidia50\\SoVITS_weights_v4\\mash_800100_v4_ja_e2_s344_l32.pth",
+      "reference_pool": "D:\\fgo\\voice-training\\experiments\\emotion_director\\rework\\refs\\mash_kyrielight\\emotion_ref_pool.json",
+      "line_count": 91,
+      "emotion_counts": {
+        "sad": 8,
+        "neutral": 70,
+        "happy": 4,
+        "panic": 7,
+        "angry": 2
+      },
+      "qa_pass": 91,
+      "needs_review": 0,
+      "seed_sequence": [
+        42,
+        100,
+        2026
+      ],
+      "inference": {
+        "top_k": 15,
+        "top_p": 1.0,
+        "temperature": 1.0,
+        "repetition_penalty": 1.35,
+        "sample_steps": 8
+      },
+      "batch_source": "emotion rework"
+    },
+    "cu_chulainn_caster": {
+      "display": "库·丘林（Caster）",
+      "selection": "GPT e2 + SoVITS e2, emotion-directed six-emotion reference routing",
+      "gpt_weights": "D:\\fgo\\voice-training\\characters\\cu_chulainn_caster\\training\\all\\gpt\\weights\\cu_chulainn_caster_v4_ja_all_b4a2-e2.ckpt",
+      "sovits_weights": "D:\\fgo\\voice-training\\characters\\cu_chulainn_caster\\training\\all\\sovits\\weights\\cu_chulainn_caster_v4_ja_all_e2_s124_l32.pth",
+      "reference_pool": "D:\\fgo\\voice-training\\experiments\\emotion_director\\rework\\refs\\cu_chulainn_caster\\emotion_ref_pool.json",
+      "line_count": 100,
+      "emotion_counts": {
+        "neutral": 83,
+        "panic": 10,
+        "sad": 1,
+        "angry": 6
+      },
+      "qa_pass": 100,
+      "needs_review": 0,
+      "seed_sequence": [
+        42,
+        100,
+        2026
+      ],
+      "inference": {
+        "top_k": 15,
+        "top_p": 1.0,
+        "temperature": 1.0,
+        "repetition_penalty": 1.35,
+        "sample_steps": 8
+      },
+      "batch_source": "emotion rework"
+    },
+    "olga_marie": {
+      "display": "U-奥尔加玛丽",
+      "selection": "GPT e2 + SoVITS e2, stage3_director six-emotion pool",
+      "gpt_weights": "D:\\fgo\\voice-training\\characters\\olga_marie\\training\\all\\gpt\\weights\\olga_marie_v4_ja_all_b4a2-e2.ckpt",
+      "sovits_weights": "D:\\fgo\\voice-training\\characters\\olga_marie\\training\\all\\sovits\\weights\\olga_marie_v4_ja_all_e2_s186_l32.pth",
+      "reference_pool": "D:\\fgo\\voice-training\\experiments\\emotion_director\\expansion\\refs\\olga_marie\\emotion_ref_pool.json",
+      "line_count": 326,
+      "emotion_counts": {
+        "neutral": 230,
+        "angry": 24,
+        "panic": 53,
+        "sad": 16,
+        "happy": 2,
+        "teasing": 1
+      },
+      "qa_pass": 326,
+      "needs_review": 0,
+      "batch_needs_review": 5,
+      "seed_sequence": [
+        42,
+        100,
+        2026
+      ],
+      "inference": {
+        "top_k": 15,
+        "top_p": 1.0,
+        "temperature": 1.0,
+        "repetition_penalty": 1.35,
+        "sample_steps": 8
+      },
+      "batch_source": "emotion expansion",
+      "skipped_silence": 5
+    },
+    "lev_lainur": {
+      "display": "雷夫·莱诺尔 / 所罗门",
+      "selection": "GPT e2 + SoVITS e2, standard-voice six-emotion pool",
+      "gpt_weights": "D:\\fgo\\voice-training\\characters\\lev_lainur\\training\\all\\gpt\\weights\\lev_lainur_v4_ja_all_b4a2-e2.ckpt",
+      "sovits_weights": "D:\\fgo\\voice-training\\characters\\lev_lainur\\training\\all\\sovits\\weights\\lev_lainur_v4_ja_all_e2_s116_l32.pth",
+      "reference_pool": "D:\\fgo\\voice-training\\experiments\\emotion_director\\expansion\\refs\\lev_lainur\\emotion_ref_pool.json",
+      "line_count": 108,
+      "emotion_counts": {
+        "neutral": 91,
+        "panic": 7,
+        "sad": 3,
+        "happy": 3,
+        "angry": 4
+      },
+      "qa_pass": 108,
+      "needs_review": 0,
+      "batch_needs_review": 0,
+      "seed_sequence": [
+        42,
+        100,
+        2026
+      ],
+      "inference": {
+        "top_k": 15,
+        "top_p": 1.0,
+        "temperature": 1.0,
+        "repetition_penalty": 1.35,
+        "sample_steps": 8
+      },
+      "batch_source": "emotion expansion"
+    },
+    "fou_official": {
+      "display": "芙芙",
+      "source": "Atlas JP event 80586 official call pool",
+      "line_count": 22,
+      "note": "Official calls are preserved; Fou is never trained.",
+      "changed_in_this_expansion": false
+    }
+  },
+  "b_policy": {
+    "selected_for": "0100001111_065",
+    "selection": "B",
+    "emotion": "sad",
+    "speed_factor": 0.98,
+    "reference_id": "olga_sad_battle_041",
+    "rule": "non-split extreme despair -> sad 0.98 / sad primary reference; split lines keep precedence",
+    "olga_10_voice_key": "c3cf5921720c"
+  },
+  "merge": {
+    "mash_preserved": 91,
+    "cu_preserved": 100,
+    "fou_preserved": 22,
+    "olga_added": 326,
+    "lev_added": 108,
+    "olga_silence_skipped": 5,
+    "audio_files_added": 431,
+    "old_audio_overwritten": 0,
+    "index_file_count": 31,
+    "backup_dir": "D:\\fgo\\voice-training\\experiments\\emotion_director\\expansion\\backups\\20270101-cast-expansion",
+    "verification": "OK"
+  },
+  "verification": {
+    "independent": "D:\\fgo\\voice-training\\experiments\\emotion_director\\expansion\\verification.json",
+    "protected_baseline": "3818/3818 SHA-256",
+    "weights": "21/21 identical (sha256/size/mtime)"
+  },
+  "reports": {
+    "rework": "D:\\fgo\\voice-training\\experiments\\emotion_director\\rework\\REPORT.md",
+    "expansion": "D:\\fgo\\voice-training\\experiments\\emotion_director\\expansion\\REPORT.md"
+  }
+}

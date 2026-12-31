@@ -1,0 +1,11 @@
+{
+  "scripts": 31,
+  "mash_lines": 91,
+  "cu_lines": 100,
+  "olga_lines": 326,
+  "lev_lines": 108,
+  "fou_lines": 22,
+  "total_entries": 647,
+  "emotion_directed": true,
+  "b_policy": true
+}

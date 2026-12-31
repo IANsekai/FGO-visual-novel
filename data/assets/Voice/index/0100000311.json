@@ -1,0 +1,1007 @@
+{
+  "version": 1,
+  "scriptId": "0100000311",
+  "modelId": "fuyuki_cast",
+  "entries": [
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 1,
+      "cnHash": "6fb72d42bf34b4e2850d33d3c7de2fcca69a499a",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "98e9626c4e8b",
+      "audioRelPath": "assets/Voice/olga_marie/98e9626c4e8b.opus",
+      "durationSec": 7.5465
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 3,
+      "cnHash": "02999ecfa45b720091ed791fc9e0998865f80af1",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "4fc24d8deaf3",
+      "audioRelPath": "assets/Voice/olga_marie/4fc24d8deaf3.opus",
+      "durationSec": 4.1065
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 4,
+      "cnHash": "a17890e1383b1993a656bd934a1ea784485d63a8",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "97fa8435afe2",
+      "audioRelPath": "assets/Voice/olga_marie/97fa8435afe2.opus",
+      "durationSec": 4.9965
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 5,
+      "cnHash": "96d15aa1e610083f23f129973b4c719eddedfbbc",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "d9c102c6b927",
+      "audioRelPath": "assets/Voice/olga_marie/d9c102c6b927.opus",
+      "durationSec": 4.1965
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 8,
+      "cnHash": "5998397ef67bdfa66fbf7e0ac0599fb46581c656",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "7d41876fd5e6",
+      "audioRelPath": "assets/Voice/olga_marie/7d41876fd5e6.opus",
+      "durationSec": 6.4765
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 9,
+      "cnHash": "0abc3b701a33cb00dba977fbc802f19854922e75",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "846ea0a2c45f",
+      "audioRelPath": "assets/Voice/olga_marie/846ea0a2c45f.opus",
+      "durationSec": 9.7465
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 10,
+      "cnHash": "889af7ace82301aa4ab0df23b67c7e5bc3b7b8c3",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "91bbc98e0599",
+      "audioRelPath": "assets/Voice/olga_marie/91bbc98e0599.opus",
+      "durationSec": 6.0365
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 11,
+      "cnHash": "03bee18570734d0e79eae538daf708daf6b5bafc",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "9272f4000364",
+      "audioRelPath": "assets/Voice/olga_marie/9272f4000364.opus",
+      "durationSec": 5.2265
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 12,
+      "cnHash": "59a5a425b7eb9a63de696587c0eb2b3f41afb36e",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "ab1f24a54b60",
+      "audioRelPath": "assets/Voice/olga_marie/ab1f24a54b60.opus",
+      "durationSec": 4.8965
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 13,
+      "cnHash": "158774f25ee209c0e4786f80808e0f2caa3a18b4",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "d7c91969f738",
+      "audioRelPath": "assets/Voice/olga_marie/d7c91969f738.opus",
+      "durationSec": 4.4165
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 14,
+      "cnHash": "a278bef15e7c4ce7ce6e29ee403f0badea7480ab",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "2b02c92fcf04",
+      "audioRelPath": "assets/Voice/olga_marie/2b02c92fcf04.opus",
+      "durationSec": 4.7665
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 15,
+      "cnHash": "ef519c9ad17721789bbf68ca7dda38b397e356ab",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "00171b2784d9",
+      "audioRelPath": "assets/Voice/olga_marie/00171b2784d9.opus",
+      "durationSec": 5.8765
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 16,
+      "cnHash": "c81bf3ec5c700fa49c32cee5639173b8ab8a6781",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "f49a7700a36f",
+      "audioRelPath": "assets/Voice/olga_marie/f49a7700a36f.opus",
+      "durationSec": 4.3465
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 17,
+      "cnHash": "bf667e9eb2a9657dd93f1d1403146499d75b44a9",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "aaa048c24abb",
+      "audioRelPath": "assets/Voice/olga_marie/aaa048c24abb.opus",
+      "durationSec": 6.1465
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 18,
+      "cnHash": "71f9111163c186ecd79380d2783c41a64f7c321f",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "7751db85091e",
+      "audioRelPath": "assets/Voice/olga_marie/7751db85091e.opus",
+      "durationSec": 4.6165
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 19,
+      "cnHash": "f37ca23c723015a481ff4f028d84b8631af67e64",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "3aa69c4e3a2f",
+      "audioRelPath": "assets/Voice/olga_marie/3aa69c4e3a2f.opus",
+      "durationSec": 5.8765
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 20,
+      "cnHash": "a8c86450a0f68f967d461d2867f09108b7eb55ee",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "2ad0f9a122b8",
+      "audioRelPath": "assets/Voice/olga_marie/2ad0f9a122b8.opus",
+      "durationSec": 6.8065
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 21,
+      "cnHash": "7d49032827ce1ed627c1fe8875ad22cfa9f70755",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "adc5850a0856",
+      "audioRelPath": "assets/Voice/olga_marie/adc5850a0856.opus",
+      "durationSec": 3.5965
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 22,
+      "cnHash": "8300c142cef3a588d44c3f90465d2b067d8c27e6",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "d63d1845879b",
+      "audioRelPath": "assets/Voice/olga_marie/d63d1845879b.opus",
+      "durationSec": 4.1565
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 23,
+      "cnHash": "23b47942b06c1d98a4f7777c65e46bcf6eb1d4d0",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "c9117d83098e",
+      "audioRelPath": "assets/Voice/olga_marie/c9117d83098e.opus",
+      "durationSec": 5.7565
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 24,
+      "cnHash": "86e8c8849916c2b8c916a287fd4ebe6f3909dc23",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "4fb4977e99f2",
+      "audioRelPath": "assets/Voice/olga_marie/4fb4977e99f2.opus",
+      "durationSec": 5.3265
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 25,
+      "cnHash": "c5f4e1ca676b7a97fc7fcd0e87ed5fda303848c2",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "1b45ad0bca2e",
+      "audioRelPath": "assets/Voice/olga_marie/1b45ad0bca2e.opus",
+      "durationSec": 6.2365
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 26,
+      "cnHash": "aa60a23c8bef7febf66bd1043219360f15e0c0a7",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "4243138d5ee3",
+      "audioRelPath": "assets/Voice/olga_marie/4243138d5ee3.opus",
+      "durationSec": 6.2765
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 27,
+      "cnHash": "c5bfeea395af79cf3cb3a57190d531639390942a",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "434f94705563",
+      "audioRelPath": "assets/Voice/olga_marie/434f94705563.opus",
+      "durationSec": 5.1465
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 28,
+      "cnHash": "3082530be4177af9f3ff958321f0612a0e6c350a",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "10a381cea028",
+      "audioRelPath": "assets/Voice/olga_marie/10a381cea028.opus",
+      "durationSec": 5.9265
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 29,
+      "cnHash": "b9a642839356369b729551b59f9ab78b633b6aa8",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "85f65fbe4e73",
+      "audioRelPath": "assets/Voice/olga_marie/85f65fbe4e73.opus",
+      "durationSec": 3.2765
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 30,
+      "cnHash": "7f0f39b1936f4d6808a7c4bb67112c4cd7ec29fa",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "7ecf27b841db",
+      "audioRelPath": "assets/Voice/olga_marie/7ecf27b841db.opus",
+      "durationSec": 6.4865
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 31,
+      "cnHash": "8f86817df0277f7e92f74626c45223be49272747",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "6dc775b2b6b5",
+      "audioRelPath": "assets/Voice/olga_marie/6dc775b2b6b5.opus",
+      "durationSec": 6.3665
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 32,
+      "cnHash": "d865a65ff0ef3cd6aab9cd15cddf197fa7cd6966",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "e4f61be9e4db",
+      "audioRelPath": "assets/Voice/olga_marie/e4f61be9e4db.opus",
+      "durationSec": 5.1365
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 33,
+      "cnHash": "59ec60bc999303a73499e1a992997a8f10540946",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "10cd4961372e",
+      "audioRelPath": "assets/Voice/olga_marie/10cd4961372e.opus",
+      "durationSec": 3.9665
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 34,
+      "cnHash": "463314c316ced8870bbdd137c2c2640422d2b433",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "3531a075c261",
+      "audioRelPath": "assets/Voice/olga_marie/3531a075c261.opus",
+      "durationSec": 4.2865
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 35,
+      "cnHash": "912fa15b8244562c47aebfa8061e971839ecdb17",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "bb14a893dd09",
+      "audioRelPath": "assets/Voice/olga_marie/bb14a893dd09.opus",
+      "durationSec": 4.7065
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 36,
+      "cnHash": "aa2f936f89f0b2791389ced23a444c150c3f0dd4",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "8b2d34001326",
+      "audioRelPath": "assets/Voice/olga_marie/8b2d34001326.opus",
+      "durationSec": 5.5065
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 37,
+      "cnHash": "64cfe7c14f114f712657e8befbf55367ca5f727d",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "032509b20950",
+      "audioRelPath": "assets/Voice/olga_marie/032509b20950.opus",
+      "durationSec": 6.2465
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 38,
+      "cnHash": "5338f13c0d3cb72821748c57602ce2bd58efb1e9",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "4eb3e24bb43a",
+      "audioRelPath": "assets/Voice/olga_marie/4eb3e24bb43a.opus",
+      "durationSec": 6.2465
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 39,
+      "cnHash": "b70406fb875747d004dbc980cd23d087ade8f2e7",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "9ccad56ee9b6",
+      "audioRelPath": "assets/Voice/olga_marie/9ccad56ee9b6.opus",
+      "durationSec": 5.2365
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 40,
+      "cnHash": "efee4d459136ccc98de5bac9d279d78960288552",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "8b890f1568a4",
+      "audioRelPath": "assets/Voice/olga_marie/8b890f1568a4.opus",
+      "durationSec": 2.9765
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 41,
+      "cnHash": "d4f76f32ae78a2ddf754d70fd6c837eefa63e0c0",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "204618d06996",
+      "audioRelPath": "assets/Voice/olga_marie/204618d06996.opus",
+      "durationSec": 4.7165
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 42,
+      "cnHash": "252270e1ce82e44b5626a701c7fc600f79d347d2",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "ae2692c7a3f7",
+      "audioRelPath": "assets/Voice/olga_marie/ae2692c7a3f7.opus",
+      "durationSec": 5.5565
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 43,
+      "cnHash": "d9353fd64d7ab1f041d2888eb86affc7a95b16d6",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "b85d5fc9e0f2",
+      "audioRelPath": "assets/Voice/olga_marie/b85d5fc9e0f2.opus",
+      "durationSec": 5.2765
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 44,
+      "cnHash": "ea0abe2086cf7fb10f5c821501e7b5a16340eb7b",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "9f1faf297724",
+      "audioRelPath": "assets/Voice/olga_marie/9f1faf297724.opus",
+      "durationSec": 4.4265
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 45,
+      "cnHash": "62edbce8b649a679d9cbbf1c0093388fccac0170",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "823d9c2c15d3",
+      "audioRelPath": "assets/Voice/olga_marie/823d9c2c15d3.opus",
+      "durationSec": 6.3065
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 46,
+      "cnHash": "ccf8147034f8c3442163a65fdf4213fcf3e03da6",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "dd79d1cb62bf",
+      "audioRelPath": "assets/Voice/olga_marie/dd79d1cb62bf.opus",
+      "durationSec": 6.7065
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 47,
+      "cnHash": "2ce612e81a00bccaf5feeb44aaa2df9eded7ceeb",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "90c42b944181",
+      "audioRelPath": "assets/Voice/olga_marie/90c42b944181.opus",
+      "durationSec": 4.8965
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 48,
+      "cnHash": "9788fd37beeb5c4da981b113541996e2566ede6b",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "f36f3a9245f2",
+      "audioRelPath": "assets/Voice/olga_marie/f36f3a9245f2.opus",
+      "durationSec": 5.2865
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 49,
+      "cnHash": "644df9629fe1efca133648fef8a6131e9e7af9d2",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "051636ee1e31",
+      "audioRelPath": "assets/Voice/olga_marie/051636ee1e31.opus",
+      "durationSec": 4.3565
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 50,
+      "cnHash": "6dc1eb64513657d49b08bb4edf3d7c0b7805f246",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "8cd51b28e67b",
+      "audioRelPath": "assets/Voice/olga_marie/8cd51b28e67b.opus",
+      "durationSec": 6.3065
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 51,
+      "cnHash": "90467e8bef1d5c1c27ce597e714ffdc23609f3de",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "799ae31e05e0",
+      "audioRelPath": "assets/Voice/olga_marie/799ae31e05e0.opus",
+      "durationSec": 6.3865
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 52,
+      "cnHash": "e40131f0611fbde0120e380d47baef1694dca7ee",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "ca4b2767f40b",
+      "audioRelPath": "assets/Voice/olga_marie/ca4b2767f40b.opus",
+      "durationSec": 4.7865
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 53,
+      "cnHash": "6c5ff58e42e822325ee94801d9acad2c6a70617a",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "cd9e7d023b23",
+      "audioRelPath": "assets/Voice/olga_marie/cd9e7d023b23.opus",
+      "durationSec": 6.3065
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 54,
+      "cnHash": "ec740bf7464bce69cf1410a6c412bcf28d512b09",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "b4d0ddb9ab0c",
+      "audioRelPath": "assets/Voice/olga_marie/b4d0ddb9ab0c.opus",
+      "durationSec": 5.1065
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 55,
+      "cnHash": "b60206c4b15178e926e4767d5508b5566488396f",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "8c73157c91c9",
+      "audioRelPath": "assets/Voice/olga_marie/8c73157c91c9.opus",
+      "durationSec": 5.4365
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 56,
+      "cnHash": "6876e8017036e4d8a2241ffd3136a4cb0de8594f",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "27297529192a",
+      "audioRelPath": "assets/Voice/olga_marie/27297529192a.opus",
+      "durationSec": 4.8465
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 57,
+      "cnHash": "29d5de0bcf2560fd65544f062c148414e7eb7078",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "144fb118dbb5",
+      "audioRelPath": "assets/Voice/olga_marie/144fb118dbb5.opus",
+      "durationSec": 5.7065
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 58,
+      "cnHash": "cc34c9003e0c6d177334f66a3eeca2753b9104a2",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "f4e015bb8658",
+      "audioRelPath": "assets/Voice/olga_marie/f4e015bb8658.opus",
+      "durationSec": 6.5765
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 59,
+      "cnHash": "5e80cbea6e6597a5edb1498d0b6e189ae6008335",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "c3d0aa38308e",
+      "audioRelPath": "assets/Voice/olga_marie/c3d0aa38308e.opus",
+      "durationSec": 6.9965
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 60,
+      "cnHash": "4aaed1d7b5271f85da6db3d8b0c1145520235938",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "9cd0f5c6958a",
+      "audioRelPath": "assets/Voice/olga_marie/9cd0f5c6958a.opus",
+      "durationSec": 4.7265
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 61,
+      "cnHash": "cd56ae51dc28cf000db245441afbd6b7a712ff5e",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "319dcdadc59f",
+      "audioRelPath": "assets/Voice/olga_marie/319dcdadc59f.opus",
+      "durationSec": 6.3265
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 62,
+      "cnHash": "9ec4f9444bf467d7406847ce40c436c305144691",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "0b90276d2ecc",
+      "audioRelPath": "assets/Voice/olga_marie/0b90276d2ecc.opus",
+      "durationSec": 5.3765
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 63,
+      "cnHash": "82377f9066c9d2abda766fe13ddfd285709ca872",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "a0534f2c1283",
+      "audioRelPath": "assets/Voice/olga_marie/a0534f2c1283.opus",
+      "durationSec": 6.6865
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 64,
+      "cnHash": "03b2f529c72a8a14bbe25ff5342b5093d9048de8",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "a569135c706c",
+      "audioRelPath": "assets/Voice/olga_marie/a569135c706c.opus",
+      "durationSec": 3.7665
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 65,
+      "cnHash": "2a10ed4b2e2e5e34d9eddea076203c896f1775c3",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "b7da421dd86b",
+      "audioRelPath": "assets/Voice/olga_marie/b7da421dd86b.opus",
+      "durationSec": 4.8665
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 66,
+      "cnHash": "ac5e79efe0ac43539f2652839554f676e0fd4e70",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "3d932195fc23",
+      "audioRelPath": "assets/Voice/olga_marie/3d932195fc23.opus",
+      "durationSec": 6.4865
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 67,
+      "cnHash": "8c4866a12f8d4568d061ff853bbbea6b1e98433d",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "71eb2d0c9c7c",
+      "audioRelPath": "assets/Voice/olga_marie/71eb2d0c9c7c.opus",
+      "durationSec": 6.4765
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 68,
+      "cnHash": "9af9dfe2c5cd5bb64d1339b4c031dd07a4a9100e",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "3d6f6bb24195",
+      "audioRelPath": "assets/Voice/olga_marie/3d6f6bb24195.opus",
+      "durationSec": 5.0065
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 69,
+      "cnHash": "fc45b8cb3a081933ce30f79dc0b10dda40d6c3d5",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "673d3f034103",
+      "audioRelPath": "assets/Voice/olga_marie/673d3f034103.opus",
+      "durationSec": 3.1565
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 70,
+      "cnHash": "6bf02e4103301dd4982ddc835365b4f4f4ba4c67",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "3bb1370f6021",
+      "audioRelPath": "assets/Voice/olga_marie/3bb1370f6021.opus",
+      "durationSec": 3.9865
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 71,
+      "cnHash": "85c0dcd24c71f7238f2df0ce57fbfbc93c701ffe",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "67c500e5c1c1",
+      "audioRelPath": "assets/Voice/olga_marie/67c500e5c1c1.opus",
+      "durationSec": 6.1065
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 72,
+      "cnHash": "4da8e1e5bf222c39698c30db05701b6e2c8c9b86",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "7bccd17774a6",
+      "audioRelPath": "assets/Voice/olga_marie/7bccd17774a6.opus",
+      "durationSec": 6.1665
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 73,
+      "cnHash": "5d112202fbd878753a15c433f4489bc8828a5130",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "4e90153b0821",
+      "audioRelPath": "assets/Voice/olga_marie/4e90153b0821.opus",
+      "durationSec": 6.8065
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 74,
+      "cnHash": "03d793fe504f0011d3fddca0379d29e72a5f404e",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "bdb71bab3a9a",
+      "audioRelPath": "assets/Voice/olga_marie/bdb71bab3a9a.opus",
+      "durationSec": 4.7665
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 75,
+      "cnHash": "6ee15a87a1ad85c747d2751e13aa27cb9a043458",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "1fe822aced14",
+      "audioRelPath": "assets/Voice/olga_marie/1fe822aced14.opus",
+      "durationSec": 5.4265
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 76,
+      "cnHash": "eb758f2ec698da44ba0a0486c3f9e36575da9df0",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "81db7b3264ef",
+      "audioRelPath": "assets/Voice/olga_marie/81db7b3264ef.opus",
+      "durationSec": 4.7665
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 77,
+      "cnHash": "37c9fb99e12a9eb1c12a235caa8f3c3e127b23af",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "74a5eb18f0e3",
+      "audioRelPath": "assets/Voice/olga_marie/74a5eb18f0e3.opus",
+      "durationSec": 5.7465
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 78,
+      "cnHash": "c285aa345454bc80f5f1adcc584444c18f78702e",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "ec10ef933bfe",
+      "audioRelPath": "assets/Voice/olga_marie/ec10ef933bfe.opus",
+      "durationSec": 5.8565
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 79,
+      "cnHash": "a7a7b44c50a0f34ccd4200a1a1b4cea1011c6f8a",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "dde53313cbb7",
+      "audioRelPath": "assets/Voice/olga_marie/dde53313cbb7.opus",
+      "durationSec": 5.7865
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 80,
+      "cnHash": "bccbdb0ff9a8fb31fafef89574de9b86d490ba20",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "d5a166fc02f6",
+      "audioRelPath": "assets/Voice/olga_marie/d5a166fc02f6.opus",
+      "durationSec": 6.8365
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 81,
+      "cnHash": "44ed96843c3a39522c8169664ce6aeba5e334d3e",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "00d1e2824fb8",
+      "audioRelPath": "assets/Voice/olga_marie/00d1e2824fb8.opus",
+      "durationSec": 5.0365
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 82,
+      "cnHash": "030cb21ed7d066060a42b391dfef99f81c13f586",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "a04fb38f6332",
+      "audioRelPath": "assets/Voice/olga_marie/a04fb38f6332.opus",
+      "durationSec": 1.4265
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 83,
+      "cnHash": "c4fc8dfa24476da1dd31f3430552dfd78f0f6d2d",
+      "assetId": "98004000",
+      "modelId": "lev_lainur",
+      "voiceKey": "c423fb4426d0",
+      "audioRelPath": "assets/Voice/lev_lainur/c423fb4426d0.opus",
+      "durationSec": 5.4465
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 84,
+      "cnHash": "eefe6068d7d6b3b09cdf4947f79289f46b514a6d",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "f0862707c408",
+      "audioRelPath": "assets/Voice/olga_marie/f0862707c408.opus",
+      "durationSec": 5.8965
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 85,
+      "cnHash": "5b45e6fb21cb20ab03c3329406de9949b3e16ef3",
+      "assetId": "98004000",
+      "modelId": "lev_lainur",
+      "voiceKey": "846d7195d0d6",
+      "audioRelPath": "assets/Voice/lev_lainur/846d7195d0d6.opus",
+      "durationSec": 5.9265
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 86,
+      "cnHash": "add852310659f8beddb830c9ab11533b984bcfe7",
+      "assetId": "98004000",
+      "modelId": "lev_lainur",
+      "voiceKey": "960aeec3d71d",
+      "audioRelPath": "assets/Voice/lev_lainur/960aeec3d71d.opus",
+      "durationSec": 6.6065
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 87,
+      "cnHash": "d6bb405b716d5ea7e9b087e120fa5e8e8a34d0bd",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "0fc5b2060d76",
+      "audioRelPath": "assets/Voice/olga_marie/0fc5b2060d76.opus",
+      "durationSec": 6.6965
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 88,
+      "cnHash": "052759394ac6c68b70b4a1bef1029f9f002ce400",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "5ebe60c3cfdf",
+      "audioRelPath": "assets/Voice/olga_marie/5ebe60c3cfdf.opus",
+      "durationSec": 6.5265
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 89,
+      "cnHash": "5797d77e9690a048b823fa2dce0511d555ad5a60",
+      "assetId": "98004000",
+      "modelId": "lev_lainur",
+      "voiceKey": "e70696d6270d",
+      "audioRelPath": "assets/Voice/lev_lainur/e70696d6270d.opus",
+      "durationSec": 6.1765
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 90,
+      "cnHash": "0a8f4c9e2150998792edb8125101b5cc980db667",
+      "assetId": "98004000",
+      "modelId": "lev_lainur",
+      "voiceKey": "77c18db6037f",
+      "audioRelPath": "assets/Voice/lev_lainur/77c18db6037f.opus",
+      "durationSec": 3.6565
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 92,
+      "cnHash": "77a1870612534ee057edc8ca84914cd237a4514f",
+      "assetId": "98004000",
+      "modelId": "lev_lainur",
+      "voiceKey": "9a290a72c27d",
+      "audioRelPath": "assets/Voice/lev_lainur/9a290a72c27d.opus",
+      "durationSec": 4.5465
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 93,
+      "cnHash": "176df4632386a2a1a3fd2ce5da4653abe37b6670",
+      "assetId": "98004000",
+      "modelId": "lev_lainur",
+      "voiceKey": "369730421b6d",
+      "audioRelPath": "assets/Voice/lev_lainur/369730421b6d.opus",
+      "durationSec": 5.7065
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 94,
+      "cnHash": "4a10189ffcad1e89b28325ecbf9d5ce2bdcc9548",
+      "assetId": "98004000",
+      "modelId": "lev_lainur",
+      "voiceKey": "b4211db9006e",
+      "audioRelPath": "assets/Voice/lev_lainur/b4211db9006e.opus",
+      "durationSec": 4.4965
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 96,
+      "cnHash": "04cf14bc7b6256fae146600a6ea3e4af43a4a721",
+      "assetId": "98004000",
+      "modelId": "lev_lainur",
+      "voiceKey": "c4adc5b5617f",
+      "audioRelPath": "assets/Voice/lev_lainur/c4adc5b5617f.opus",
+      "durationSec": 7.2765
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 99,
+      "cnHash": "69ec309dbbdd2229337eae2a21aeb1bad2923dd4",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "e7c1489ac285",
+      "audioRelPath": "assets/Voice/olga_marie/e7c1489ac285.opus",
+      "durationSec": 3.5365
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 100,
+      "cnHash": "45d7e01bd77e76c03b9e05757590129adc80983f",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "e14e271a73ef",
+      "audioRelPath": "assets/Voice/olga_marie/e14e271a73ef.opus",
+      "durationSec": 5.2965
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 102,
+      "cnHash": "b77ac04a3ef1b54c24c0771ec9b76437267b6395",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "844c1a3dc893",
+      "audioRelPath": "assets/Voice/olga_marie/844c1a3dc893.opus",
+      "durationSec": 6.1865
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 104,
+      "cnHash": "9cc1bc585f9755fdb90faf27f028eaa7cab77c11",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "9b51b57c91a1",
+      "audioRelPath": "assets/Voice/olga_marie/9b51b57c91a1.opus",
+      "durationSec": 4.9465
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 105,
+      "cnHash": "34f0c26c01c270f347bc55d0d40d296f160a6f8b",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "44ee69b8b81b",
+      "audioRelPath": "assets/Voice/olga_marie/44ee69b8b81b.opus",
+      "durationSec": 5.3365
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 106,
+      "cnHash": "abbe7c6ba73c5f1ba591421d386fcd58bc1ad972",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "a888c231c359",
+      "audioRelPath": "assets/Voice/olga_marie/a888c231c359.opus",
+      "durationSec": 5.2065
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 107,
+      "cnHash": "b854d21e67b37e099df04c98de3b0add8aee0ba3",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "676008fb8dcd",
+      "audioRelPath": "assets/Voice/olga_marie/676008fb8dcd.opus",
+      "durationSec": 5.1565
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 108,
+      "cnHash": "a639e8bb3df1d552469f6ead0ad2d3a9bbe2eb04",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "94a7009dc9af",
+      "audioRelPath": "assets/Voice/olga_marie/94a7009dc9af.opus",
+      "durationSec": 5.6865
+    },
+    {
+      "scriptId": "0100000311",
+      "dialogueIndex": 109,
+      "cnHash": "e77a562d8fc8bd5a9d5cf271e13c9d4399a47c23",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "26b1ce4f98d1",
+      "audioRelPath": "assets/Voice/olga_marie/26b1ce4f98d1.opus",
+      "durationSec": 6.6765
+    }
+  ]
+}

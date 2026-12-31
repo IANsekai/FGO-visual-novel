@@ -1,0 +1,187 @@
+{
+  "version": 1,
+  "scriptId": "0100000810",
+  "modelId": "fuyuki_cast",
+  "entries": [
+    {
+      "scriptId": "0100000810",
+      "dialogueIndex": 2,
+      "cnHash": "e05c650f471f189e226e41814fe44da916e8ac54",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "5d5869ce5fa7",
+      "audioRelPath": "assets/Voice/olga_marie/5d5869ce5fa7.opus",
+      "durationSec": 5.7065
+    },
+    {
+      "scriptId": "0100000810",
+      "dialogueIndex": 3,
+      "cnHash": "b64cb1a6c906c4aa588d2a32d1f311152ecd4717",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "f1a5e89631c7",
+      "audioRelPath": "assets/Voice/olga_marie/f1a5e89631c7.opus",
+      "durationSec": 4.0565
+    },
+    {
+      "scriptId": "0100000810",
+      "dialogueIndex": 10,
+      "cnHash": "b42fac5c81d3b51a0d6c79ec5edabd0c834139a4",
+      "assetId": "98002000",
+      "modelId": "fou_official",
+      "voiceKey": "b71f02ac871b",
+      "audioRelPath": "assets/Voice/fou_official/b71f02ac871b.opus",
+      "durationSec": 3.5383
+    },
+    {
+      "scriptId": "0100000810",
+      "dialogueIndex": 14,
+      "cnHash": "f227d2a4349daeee51e3c56a6df9efbdf7d25f08",
+      "assetId": "5021001",
+      "modelId": "cu_chulainn_caster",
+      "voiceKey": "1222de7b10ef",
+      "audioRelPath": "assets/Voice/cu_chulainn_caster/1222de7b10ef.opus",
+      "durationSec": 5.8065
+    },
+    {
+      "scriptId": "0100000810",
+      "dialogueIndex": 15,
+      "cnHash": "d701552adf6e2fc093dfd919694601bfe765635a",
+      "assetId": "5021001",
+      "modelId": "cu_chulainn_caster",
+      "voiceKey": "9b792db75352",
+      "audioRelPath": "assets/Voice/cu_chulainn_caster/9b792db75352.opus",
+      "durationSec": 5.2965
+    },
+    {
+      "scriptId": "0100000810",
+      "dialogueIndex": 16,
+      "cnHash": "e40138c730508d84a8ef1c668b9114947aa990e2",
+      "assetId": "5021001",
+      "modelId": "cu_chulainn_caster",
+      "voiceKey": "872190f9408c",
+      "audioRelPath": "assets/Voice/cu_chulainn_caster/872190f9408c.opus",
+      "durationSec": 3.6265
+    },
+    {
+      "scriptId": "0100000810",
+      "dialogueIndex": 17,
+      "cnHash": "f1e85fd40d836e74cb01e3280af68a5e9f8532fc",
+      "assetId": "5021001",
+      "modelId": "cu_chulainn_caster",
+      "voiceKey": "29d467f20195",
+      "audioRelPath": "assets/Voice/cu_chulainn_caster/29d467f20195.opus",
+      "durationSec": 6.8965
+    },
+    {
+      "scriptId": "0100000810",
+      "dialogueIndex": 20,
+      "cnHash": "43e06023faea5d9ce94eab62786c139d007c90e9",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "58f169d15e20",
+      "audioRelPath": "assets/Voice/olga_marie/58f169d15e20.opus",
+      "durationSec": 4.6965
+    },
+    {
+      "scriptId": "0100000810",
+      "dialogueIndex": 22,
+      "cnHash": "10a12e5f79978895fde9e133f9e76deea23ce500",
+      "assetId": "5021001",
+      "modelId": "cu_chulainn_caster",
+      "voiceKey": "419f12b92a44",
+      "audioRelPath": "assets/Voice/cu_chulainn_caster/419f12b92a44.opus",
+      "durationSec": 5.6765
+    },
+    {
+      "scriptId": "0100000810",
+      "dialogueIndex": 23,
+      "cnHash": "1df4bf5b8bcebc54b987e0b80d0596e2fdc8f7e3",
+      "assetId": "5021001",
+      "modelId": "cu_chulainn_caster",
+      "voiceKey": "fe3a43b3c850",
+      "audioRelPath": "assets/Voice/cu_chulainn_caster/fe3a43b3c850.opus",
+      "durationSec": 4.2365
+    },
+    {
+      "scriptId": "0100000810",
+      "dialogueIndex": 24,
+      "cnHash": "0256d902e027416092ce54a0c50663fc44fd6da7",
+      "assetId": "5021001",
+      "modelId": "cu_chulainn_caster",
+      "voiceKey": "a1d9eede03de",
+      "audioRelPath": "assets/Voice/cu_chulainn_caster/a1d9eede03de.opus",
+      "durationSec": 5.8865
+    },
+    {
+      "scriptId": "0100000810",
+      "dialogueIndex": 25,
+      "cnHash": "7d0f2b84103dad7eeae7e84884b0062bd3a75885",
+      "assetId": "5021001",
+      "modelId": "cu_chulainn_caster",
+      "voiceKey": "94bea2fbc55e",
+      "audioRelPath": "assets/Voice/cu_chulainn_caster/94bea2fbc55e.opus",
+      "durationSec": 6.3065
+    },
+    {
+      "scriptId": "0100000810",
+      "dialogueIndex": 26,
+      "cnHash": "c24fa4581de873fdd1ccb212176b4c9674fd2708",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "cb3dae48138d",
+      "audioRelPath": "assets/Voice/olga_marie/cb3dae48138d.opus",
+      "durationSec": 4.5965
+    },
+    {
+      "scriptId": "0100000810",
+      "dialogueIndex": 27,
+      "cnHash": "2a39851545423b0641c549bf1d2457dd4630a5bd",
+      "assetId": "5021001",
+      "modelId": "cu_chulainn_caster",
+      "voiceKey": "1634a21cafd6",
+      "audioRelPath": "assets/Voice/cu_chulainn_caster/1634a21cafd6.opus",
+      "durationSec": 4.4665
+    },
+    {
+      "scriptId": "0100000810",
+      "dialogueIndex": 29,
+      "cnHash": "1dde748509651cef3ac3ee5512457a4354ac484a",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "26eaa10060ec",
+      "audioRelPath": "assets/Voice/olga_marie/26eaa10060ec.opus",
+      "durationSec": 1.6965
+    },
+    {
+      "scriptId": "0100000810",
+      "dialogueIndex": 31,
+      "cnHash": "8a3c7aa3068273e99cbf6a97bdada57f0f8aa6c0",
+      "assetId": "5021001",
+      "modelId": "cu_chulainn_caster",
+      "voiceKey": "de1f28e1475c",
+      "audioRelPath": "assets/Voice/cu_chulainn_caster/de1f28e1475c.opus",
+      "durationSec": 2.4565
+    },
+    {
+      "scriptId": "0100000810",
+      "dialogueIndex": 32,
+      "cnHash": "17c3618bebdd500ed599194f5c0a0205eea1b124",
+      "assetId": "5021001",
+      "modelId": "cu_chulainn_caster",
+      "voiceKey": "894f2a032509",
+      "audioRelPath": "assets/Voice/cu_chulainn_caster/894f2a032509.opus",
+      "durationSec": 5.5565
+    },
+    {
+      "scriptId": "0100000810",
+      "dialogueIndex": 33,
+      "cnHash": "e89d49714ced5e3cbccd5a1c6f4df73d6975c518",
+      "assetId": "5021001",
+      "modelId": "cu_chulainn_caster",
+      "voiceKey": "d177a83df892",
+      "audioRelPath": "assets/Voice/cu_chulainn_caster/d177a83df892.opus",
+      "durationSec": 5.9665
+    }
+  ]
+}

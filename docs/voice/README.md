@@ -22,11 +22,13 @@
 - 生产质检复核清单：`<data>/review_list.md`
 - 构建中间件：`<data>/voice_build/war100/`（catalog、plan、lines、日志）
 
-当前同时在仓库 `data/` 镜像了 `scripts_jp/`、`assets/Voice/index/` 与
-`assets/Voice/{mash_kyrielight,cu_chulainn_caster,fou_official}/`，便于在 `resourceDir` 未配置或开发默认数据目录时
-直接验证；这些文件同样被 `.gitignore` 的 `/data/` 规则忽略。
+当前同时在仓库 `data/` 镜像了 `scripts_jp/`、`assets/Voice/` 与语音清单，便于在
+`resourceDir` 未配置或开发默认数据目录时直接验证；这些语音、索引、JP 脚本和清单
+已随 `new-test` 分支留档。只有个人存档 `data/state/` 继续被 `.gitignore` 排除。
 
-仓库侧 `/data/` 被 `.gitignore` 整目录忽略；音频、索引、JP 脚本都不会进入 Git。
+完整运行目录 `D:\fgo\fgo-vn-mainline-resources` 约 10.7 GB，其中图片/BGM/视频/立绘等
+大体积媒体不在普通 Git 中；可选 Git LFS、Release 分卷或外部存储，设计与边界见
+[data/README.md](../../data/README.md)。
 
 ## 对齐与语音构建
 

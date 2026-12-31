@@ -1,0 +1,178 @@
+[
+  {
+    "clip_id": "event80586_fou_0_C010",
+    "category": "curious",
+    "confidence": "medium",
+    "duration_sec": 1.906,
+    "file_name": "event80586_fou_0_C010.opus",
+    "line_name": "ボックスガチャボイス　1",
+    "call_text": "フォウフォウ、フォフォウ！",
+    "translation": "何が出るか、お楽しみ！",
+    "source": "Atlas JP event 80586 (svtId 9800200)"
+  },
+  {
+    "clip_id": "event80586_fou_0_C020",
+    "category": "normal",
+    "confidence": "high",
+    "duration_sec": 1.9525,
+    "file_name": "event80586_fou_0_C020.opus",
+    "line_name": "ボックスガチャボイス　2",
+    "call_text": "ベーコンフォーウ。",
+    "translation": "ベーコンが食べたい",
+    "source": "Atlas JP event 80586 (svtId 9800200)"
+  },
+  {
+    "clip_id": "event80586_fou_0_C030",
+    "category": "happy",
+    "confidence": "medium",
+    "duration_sec": 2.3546,
+    "file_name": "event80586_fou_0_C030.opus",
+    "line_name": "ボックスガチャボイス　3",
+    "call_text": "フォフォウ。フォウ。",
+    "translation": "ボックスは世界を救う。いいね？",
+    "source": "Atlas JP event 80586 (svtId 9800200)"
+  },
+  {
+    "clip_id": "event80586_fou_0_C040",
+    "category": "tired",
+    "confidence": "low",
+    "duration_sec": 3.5383,
+    "file_name": "event80586_fou_0_C040.opus",
+    "line_name": "ボックスガチャボイス　4",
+    "call_text": "フォーウ……フォウフォーウ……",
+    "translation": "ここで限界まで稼いでおく……そんな気概を感じるよ",
+    "source": "Atlas JP event 80586 (svtId 9800200)"
+  },
+  {
+    "clip_id": "event80586_fou_0_C050",
+    "category": "curious",
+    "confidence": "high",
+    "duration_sec": 2.9691,
+    "file_name": "event80586_fou_0_C050.opus",
+    "line_name": "ボックスガチャボイス　5",
+    "call_text": "フォ……フォーーーウ！",
+    "translation": "これは……くるぞ！",
+    "source": "Atlas JP event 80586 (svtId 9800200)"
+  },
+  {
+    "clip_id": "event80586_fou_0_C110",
+    "category": "happy",
+    "confidence": "high",
+    "duration_sec": 2.6905,
+    "file_name": "event80586_fou_0_C110.opus",
+    "line_name": "ボックスガチャボイス　7",
+    "call_text": "フォウ！ フォッフォッ。",
+    "translation": "ドンマイ！　切り替えていこう！",
+    "source": "Atlas JP event 80586 (svtId 9800200)"
+  },
+  {
+    "clip_id": "event80586_fou_0_C120",
+    "category": "normal",
+    "confidence": "high",
+    "duration_sec": 1.776,
+    "file_name": "event80586_fou_0_C120.opus",
+    "line_name": "ボックスガチャボイス　8",
+    "call_text": "ン、フォウフォウ。",
+    "translation": "塵も積もれば宝の山さ",
+    "source": "Atlas JP event 80586 (svtId 9800200)"
+  },
+  {
+    "clip_id": "event80586_fou_0_C130",
+    "category": "happy",
+    "confidence": "high",
+    "duration_sec": 3.4285,
+    "file_name": "event80586_fou_0_C130.opus",
+    "line_name": "ボックスガチャボイス　9",
+    "call_text": "フォーーーーウ、キャーーーウ！",
+    "translation": "ネクストステージにＧＯ！",
+    "source": "Atlas JP event 80586 (svtId 9800200)"
+  },
+  {
+    "clip_id": "event80586_fou_0_C140",
+    "category": "curious",
+    "confidence": "high",
+    "duration_sec": 3.4623,
+    "file_name": "event80586_fou_0_C140.opus",
+    "line_name": "ボックスガチャボイス　10",
+    "call_text": "フォウ―――フォフォフォーウ？",
+    "translation": "ところで、資産運用に興味はあるかい？",
+    "source": "Atlas JP event 80586 (svtId 9800200)"
+  },
+  {
+    "clip_id": "event80586_fou_0_C150",
+    "category": "curious",
+    "confidence": "high",
+    "duration_sec": 2.7644,
+    "file_name": "event80586_fou_0_C150.opus",
+    "line_name": "ボックスガチャボイス　11",
+    "call_text": "フォ！？ フォッフォッウ！？",
+    "translation": "これは……やったか！？",
+    "source": "Atlas JP event 80586 (svtId 9800200)"
+  },
+  {
+    "clip_id": "event80586_fou_0_C160",
+    "category": "happy",
+    "confidence": "high",
+    "duration_sec": 4.2451,
+    "file_name": "event80586_fou_0_C160.opus",
+    "line_name": "ボックスガチャボイス　12",
+    "call_text": "フォウ。フォウフォウ、フォフォフォウ。",
+    "translation": "おめでとう。ラストアイテムは君たちの手で倒された。",
+    "source": "Atlas JP event 80586 (svtId 9800200)"
+  },
+  {
+    "clip_id": "event80586_fou_0_N010",
+    "category": "normal",
+    "confidence": "low",
+    "duration_sec": 3.0377,
+    "file_name": "event80586_fou_0_N010.opus",
+    "line_name": "イベントについて 1",
+    "call_text": "",
+    "translation": "",
+    "source": "Atlas JP event 80586 (svtId 9800200)"
+  },
+  {
+    "clip_id": "event80586_fou_0_N020",
+    "category": "normal",
+    "confidence": "low",
+    "duration_sec": 2.6457,
+    "file_name": "event80586_fou_0_N020.opus",
+    "line_name": "イベントについて 2",
+    "call_text": "",
+    "translation": "",
+    "source": "Atlas JP event 80586 (svtId 9800200)"
+  },
+  {
+    "clip_id": "event80586_fou_0_N030",
+    "category": "normal",
+    "confidence": "low",
+    "duration_sec": 2.3834,
+    "file_name": "event80586_fou_0_N030.opus",
+    "line_name": "イベントについて 3",
+    "call_text": "",
+    "translation": "",
+    "source": "Atlas JP event 80586 (svtId 9800200)"
+  },
+  {
+    "clip_id": "event80586_fou_0_N040",
+    "category": "normal",
+    "confidence": "low",
+    "duration_sec": 2.6735,
+    "file_name": "event80586_fou_0_N040.opus",
+    "line_name": "イベントについて 4",
+    "call_text": "",
+    "translation": "",
+    "source": "Atlas JP event 80586 (svtId 9800200)"
+  },
+  {
+    "clip_id": "event80586_fou_0_N050",
+    "category": "normal",
+    "confidence": "low",
+    "duration_sec": 2.0709,
+    "file_name": "event80586_fou_0_N050.opus",
+    "line_name": "イベントについて 5",
+    "call_text": "",
+    "translation": "",
+    "source": "Atlas JP event 80586 (svtId 9800200)"
+  }
+]

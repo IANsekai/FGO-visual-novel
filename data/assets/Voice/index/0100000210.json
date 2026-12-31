@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "scriptId": "0100000210",
+  "modelId": "olga_marie",
+  "entries": [
+    {
+      "scriptId": "0100000210",
+      "dialogueIndex": 7,
+      "cnHash": "19e9b8a6392f251c94375e16bf35456da3d8ca92",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "ec5788fd4067",
+      "audioRelPath": "assets/Voice/olga_marie/ec5788fd4067.opus",
+      "durationSec": 5.3265
+    },
+    {
+      "scriptId": "0100000210",
+      "dialogueIndex": 8,
+      "cnHash": "7fbd4575dd4f38952df692dc592a8f780b2b18d5",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "b9de4f707141",
+      "audioRelPath": "assets/Voice/olga_marie/b9de4f707141.opus",
+      "durationSec": 5.4365
+    },
+    {
+      "scriptId": "0100000210",
+      "dialogueIndex": 10,
+      "cnHash": "70e2b46121a67db54a83c22e3589e44fe25bddab",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "b7a5a8f562a6",
+      "audioRelPath": "assets/Voice/olga_marie/b7a5a8f562a6.opus",
+      "durationSec": 5.1165
+    }
+  ]
+}

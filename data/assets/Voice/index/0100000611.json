@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "scriptId": "0100000611",
+  "modelId": "fuyuki_cast",
+  "entries": [
+    {
+      "scriptId": "0100000611",
+      "dialogueIndex": 4,
+      "cnHash": "006e0ec7a72404d346e4be24db9570be1524c20f",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "c00ac3b1e64a",
+      "audioRelPath": "assets/Voice/olga_marie/c00ac3b1e64a.opus",
+      "durationSec": 4.2365
+    },
+    {
+      "scriptId": "0100000611",
+      "dialogueIndex": 9,
+      "cnHash": "6c8320a7b5e9a2a088daca6ce2e61eba9d96bc5c",
+      "assetId": "98002000",
+      "modelId": "fou_official",
+      "voiceKey": "a0828a16e792",
+      "audioRelPath": "assets/Voice/fou_official/a0828a16e792.opus",
+      "durationSec": 2.3546
+    },
+    {
+      "scriptId": "0100000611",
+      "dialogueIndex": 19,
+      "cnHash": "57168dd3c30fc9a63c61afd25a22ccc11ab6269e",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "b120819ad392",
+      "audioRelPath": "assets/Voice/olga_marie/b120819ad392.opus",
+      "durationSec": 5.0265
+    }
+  ]
+}

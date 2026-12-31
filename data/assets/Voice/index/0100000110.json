@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "scriptId": "0100000110",
+  "modelId": "fuyuki_cast",
+  "entries": [
+    {
+      "scriptId": "0100000110",
+      "dialogueIndex": 1,
+      "cnHash": "0783e7a20c3a4254c40adadda9c4f32cec79af84",
+      "assetId": "98006300",
+      "modelId": "fou_official",
+      "voiceKey": "17cef7207283",
+      "audioRelPath": "assets/Voice/fou_official/17cef7207283.opus",
+      "durationSec": 1.906
+    },
+    {
+      "scriptId": "0100000110",
+      "dialogueIndex": 2,
+      "cnHash": "d02b28659f743eef703a488e91f0b88b6c6291e3",
+      "assetId": "98006300",
+      "modelId": "fou_official",
+      "voiceKey": "808399966bfd",
+      "audioRelPath": "assets/Voice/fou_official/808399966bfd.opus",
+      "durationSec": 3.5383
+    },
+    {
+      "scriptId": "0100000110",
+      "dialogueIndex": 7,
+      "cnHash": "3a2681f3eab505762d1b0aefad83acfb8ee13245",
+      "assetId": "8001000",
+      "modelId": "mash_kyrielight",
+      "voiceKey": "2839a860a80d",
+      "audioRelPath": "assets/Voice/mash_kyrielight/2839a860a80d.opus",
+      "durationSec": 4.7065
+    },
+    {
+      "scriptId": "0100000110",
+      "dialogueIndex": 8,
+      "cnHash": "bfcb18c44e1ea34be61c8c57d128ef3c30e08480",
+      "assetId": "8001000",
+      "modelId": "mash_kyrielight",
+      "voiceKey": "c7e3f4f3ccd1",
+      "audioRelPath": "assets/Voice/mash_kyrielight/c7e3f4f3ccd1.opus",
+      "durationSec": 5.5565
+    },
+    {
+      "scriptId": "0100000110",
+      "dialogueIndex": 9,
+      "cnHash": "595defb614b97dc6196cd169fc01c031607ece3a",
+      "assetId": "8001000",
+      "modelId": "mash_kyrielight",
+      "voiceKey": "544143c92868",
+      "audioRelPath": "assets/Voice/mash_kyrielight/544143c92868.opus",
+      "durationSec": 4.0465
+    },
+    {
+      "scriptId": "0100000110",
+      "dialogueIndex": 10,
+      "cnHash": "b62b8fdcee7a72b55d7744afc937287bfb6bb693",
+      "assetId": "8001000",
+      "modelId": "mash_kyrielight",
+      "voiceKey": "311821a2b4bc",
+      "audioRelPath": "assets/Voice/mash_kyrielight/311821a2b4bc.opus",
+      "durationSec": 7.2865
+    },
+    {
+      "scriptId": "0100000110",
+      "dialogueIndex": 12,
+      "cnHash": "2c04f694fdd0b5bfa2dce99359697b3c50df78ca",
+      "assetId": "8001000",
+      "modelId": "mash_kyrielight",
+      "voiceKey": "a98333737625",
+      "audioRelPath": "assets/Voice/mash_kyrielight/a98333737625.opus",
+      "durationSec": 3.7565
+    },
+    {
+      "scriptId": "0100000110",
+      "dialogueIndex": 13,
+      "cnHash": "b16cd6a5d648c38d1d59030fb29c433c5c0fdd81",
+      "assetId": "8001000",
+      "modelId": "mash_kyrielight",
+      "voiceKey": "b64a285396c9",
+      "audioRelPath": "assets/Voice/mash_kyrielight/b64a285396c9.opus",
+      "durationSec": 4.9265
+    }
+  ]
+}

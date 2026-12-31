@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "scriptId": "0100000521",
+  "modelId": "olga_marie",
+  "entries": [
+    {
+      "scriptId": "0100000521",
+      "dialogueIndex": 5,
+      "cnHash": "f44dedfcb568239c0e440c54d2978af059bd1fda",
+      "assetId": "98005000",
+      "modelId": "olga_marie",
+      "voiceKey": "b618d1c443e7",
+      "audioRelPath": "assets/Voice/olga_marie/b618d1c443e7.opus",
+      "durationSec": 4.6765
+    }
+  ]
+}
