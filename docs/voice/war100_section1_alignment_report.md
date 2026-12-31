@@ -1,8 +1,8 @@
 # Fuyuki（war_id=100）第 1 节「日配中字」对齐核查
 
-- 生成时间：2026-12-31T20:40:52+0800
-- 数据目录：`D:\fgo\fgo-vn-desktop\data`
-- 构建目录：`D:\fgo\fgo-vn-desktop\data\voice_build\war100`
+- 生成时间：2026-12-31T21:40:41+0800
+- 数据目录：`D:\fgo\fgo-vn-mainline-resources`
+- 构建目录：`D:\fgo\fgo-vn-mainline-resources\voice_build\war100`
 - 对白口径：`FGO_Reader` 编译器的 `messageCatalog`，每一条对白气泡计为 1 句；选择项、演出指令不计入对白总数。
 - 对齐口径：同一 scriptId 的 CN/JP 编译器输出逐条配对，并校验指令标签、舞台锚点、对白切分和说话人遮罩。
 - 玛修识别：先以同一 quest 内所有 `[charaSet ... 玛修]` 的 assetId 建立本组玛修立绘集合；再按 `[speaker]` 标签槽位 / `[charaTalk]` 当前槽位匹配 assetId；马甲名 `？？？` 只在该槽位属于玛修立绘集合时计入；无槽位时用说话人名称 `玛修` 兜底。
@@ -57,7 +57,7 @@
 - 写入播放索引：91 条（纯停顿句 4 条不写入索引，避免播放静音占位）
 - 本次/最近清单命中缓存：1/95
 - 音频总时长：480.19 s；清单 `relative_path` 实际缺失：0
-- 生产模型：`mash_kyrielight`；输出目录：`D:\fgo\fgo-vn-desktop\data`
+- 生产模型：`mash_kyrielight`；输出目录：`D:\fgo\fgo-vn-mainline-resources`
 
 ### 3.1 触发重试或 needs_review 的句子
 

@@ -30,7 +30,10 @@ from typing import Any, Iterable
 TOOL_DIR = Path(__file__).resolve().parent
 REPO_ROOT = TOOL_DIR.parents[1]
 CATALOG_SCRIPT = REPO_ROOT / "scripts" / "voice" / "reader-catalog.mjs"
-DEFAULT_DATA_DIR = Path(r"D:\fgo\fgo-vn-desktop\data")
+# Mainline (new-test) client resource directory.  The installed mainline
+# client keeps saves/settings under D:\fgo\fgo-vn-mainline\data, while scripts,
+# assets and voice indexes live in this isolated resource directory.
+DEFAULT_DATA_DIR = Path(r"D:\fgo\fgo-vn-mainline-resources")
 DEFAULT_PROD = Path(r"D:\fgo\voice-training\mash\prod")
 DEFAULT_JP_SOURCE = Path(r"D:\fgo\voice-training\mash\jp_scripts")
 DEFAULT_QUEST_IDS = "1000000,1000001"

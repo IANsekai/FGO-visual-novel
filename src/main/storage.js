@@ -270,7 +270,7 @@ class LocalStorageManager {
       faceCompositing: true,
       offlineOnly: false,
       updateRepo: 'IANsekai/FGO-visual-novel',
-      updateBranch: 'main'
+      updateBranch: 'new-test'
     };
     const saved = await this.readJson(this.paths.settings, {});
     const safeSaved = { ...(saved || {}) };

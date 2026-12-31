@@ -5405,7 +5405,7 @@ async function bootstrap() {
     setTimeout(() => {
       if (!localIndex.offlineOnly) {
         $('upd-repo-input').value = settings.updateRepo || 'IANsekai/FGO-visual-novel';
-        $('upd-branch-input').value = settings.updateBranch || 'main';
+        $('upd-branch-input').value = settings.updateBranch || 'new-test';
         runCheckUpdate(true).catch(() => {});
       }
     }, 3000);
@@ -5537,7 +5537,7 @@ function renderUpdateCheckResult(info) {
 async function runCheckUpdate(silent = false) {
   if (!desktop) return;
   const repo = ($('upd-repo-input') && $('upd-repo-input').value.trim()) || 'IANsekai/FGO-visual-novel';
-  const branch = ($('upd-branch-input') && $('upd-branch-input').value.trim()) || 'main';
+  const branch = ($('upd-branch-input') && $('upd-branch-input').value.trim()) || 'new-test';
   persistSettings({ updateRepo: repo, updateBranch: branch });
 
   const checkBtn = $('btn-upd-check');

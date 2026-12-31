@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - test
+      - new-test
   workflow_dispatch:
 
 permissions:

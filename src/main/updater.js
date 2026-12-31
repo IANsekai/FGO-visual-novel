@@ -5,7 +5,7 @@ const zlib = require('zlib');
 const { app, net } = require('electron');
 
 const DEFAULT_REPO = 'IANsekai/FGO-visual-novel';
-const DEFAULT_BRANCH = 'main';
+const DEFAULT_BRANCH = 'new-test';
 const FALLBACK_VERSION = '1.0.2';
 
 // 允许被 GitHub 更新器覆盖的源码路径白名单（绝对不触碰 data/、node_modules/、dist/、.git/）

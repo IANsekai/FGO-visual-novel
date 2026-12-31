@@ -1,13 +1,15 @@
 # 玛修离线日语语音（war_id=100）
 
 本目录记录冬木序章第 1 节（quest `1000000`，脚本 `0100000010` / `0100000011`）的
-「日配中字」垂直闭环实现。为消除章节序号歧义，构建同时额外覆盖了第 2 节
-「燃烧的城市」（quest `1000001`）。
+「日配中字」垂直闭环实现。目标分支为 **`new-test`（主线）**，目标客户端为
+`D:\fgo\fgo-vn-mainline\FGO剧情视觉小说.exe`。为消除章节序号歧义，构建同时
+额外覆盖了第 2 节「燃烧的城市」（quest `1000001`）。
 
 ## 数据产物
 
-客户端实际运行数据目录为 `D:\fgo\fgo-vn-desktop\data`（仓库 `data/state/settings.json`
-中的 `resourceDir` 指向该目录）：
+主线客户端实际运行资源目录为 `D:\fgo\fgo-vn-mainline-resources`
+（设置与存档在 `D:\fgo\fgo-vn-mainline\data\state`，该目录的 `resourceDir`
+指向主线资源目录）：
 
 - 脚本：`<data>/scripts_jp/{scriptId}.txt`（4 份，缺失时才从 Atlas JP 下载）
 - 语音：`<data>/assets/Voice/mash_kyrielight/{voice_key}.opus`
@@ -75,11 +77,15 @@ hash 文本使用固定御主名编译，避免玩家改名导致全章语音失
 
 ## 启动与验证
 
-正常桌面环境从仓库启动：
+正常桌面环境直接打开主线客户端：
 
 ```powershell
-npm start
+D:\fgo\fgo-vn-mainline\FGO剧情视觉小说.exe
 ```
+
+不要使用公共桌面上的旧「FGO 剧情视觉小说」快捷方式：它指向
+`D:\fgo\fgo-vn-desktop`，那是较早的 `desk` 包，不包含本次主线语音改动。
+本次已将 `new-test` 构建部署到 `D:\fgo\fgo-vn-mainline\resources\app.asar`。
 
 进入 **章节选择 → 第一部 → 序章：燃烧污染都市 冬木 → 第 1 节 序章**。
 第 1 节中第一句可发声的玛修台词是 `0100000011` 的第 4 句：读者进入该句后，
@@ -112,7 +118,7 @@ npm run build:reader
 - `scripts/test-voice-ipc.cjs`：settings 默认值与持久化、无索引返回 `null`、
   路径安全、`.opus` MIME、索引 IPC 与 Range 接线。
 
-2026-12-31 的实际 Electron 验证：第 1 节 004 句播放了
+2026-12-31 的打包主线客户端（`D:\fgo\fgo-vn-mainline`）实机验证：第 1 节 004 句播放了
 `fgo-local://data/assets/Voice/mash_kyrielight/ccdab371fca1.opus`（voice volume
 0.85，duration 4.5365 s，自然结束）；期间 BGM `BGM_EVENT_2` 从剧本目标 0.1
 平滑压到 0.058，结束后恢复 0.1；设置面板显示语音音量 85% 与静音语音开关。
