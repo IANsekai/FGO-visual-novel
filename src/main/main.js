@@ -29,6 +29,7 @@ const MIME_MAP = {
   '.mp4': 'video/mp4',
   '.webm': 'video/webm',
   '.mp3': 'audio/mpeg',
+  '.opus': 'audio/ogg',
   '.ogg': 'audio/ogg',
   '.wav': 'audio/wav',
   '.json': 'application/json; charset=utf-8',
@@ -379,6 +380,7 @@ function registerIpcHandlers() {
 
   ipcMain.handle('storage:getLocalWar', (_, warId) => storage.getLocalWar(warId));
   ipcMain.handle('storage:getLocalScript', (_, scriptId) => storage.getLocalScript(scriptId));
+  ipcMain.handle('storage:getLocalVoiceIndex', (_, scriptId) => storage.getLocalVoiceIndex(scriptId));
   ipcMain.handle('storage:getLocalBgmCatalog', () => storage.getLocalBgmCatalog());
   ipcMain.handle('storage:getLocalAssetIndex', () => storage.getLocalAssetIndex());
 

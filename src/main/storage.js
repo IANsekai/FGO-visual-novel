@@ -264,6 +264,8 @@ class LocalStorageManager {
       masterName: '藤丸立香',
       bgmVolume: 0.45,
       bgmMuted: false,
+      voiceVolume: 0.85,
+      voiceMuted: false,
       continuousMode: true,
       faceCompositing: true,
       offlineOnly: false,
@@ -425,6 +427,19 @@ class LocalStorageManager {
   async getLocalScript(scriptId) {
     try {
       return await fsp.readFile(this.getScriptFilePath(scriptId), 'utf-8');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async getLocalVoiceIndex(scriptId) {
+    const id = String(scriptId || '').trim();
+    if (!/^[A-Za-z0-9_-]+$/.test(id)) return null;
+    try {
+      return await this.readJson(
+        this.resolveDataPath(`assets/Voice/index/${id}.json`),
+        null
+      );
     } catch (_) {
       return null;
     }

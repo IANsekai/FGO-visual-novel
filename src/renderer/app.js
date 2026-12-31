@@ -5351,6 +5351,8 @@ async function bootstrap() {
     masterName: '藤丸立香',
     bgmVolume: 0.45,
     bgmMuted: false,
+    voiceVolume: 0.85,
+    voiceMuted: false,
     continuousMode: true,
     faceCompositing: true,
     offlineOnly: false

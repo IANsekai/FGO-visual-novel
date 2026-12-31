@@ -2357,6 +2357,29 @@ html[data-runtime="android"] .custom-library-backdrop {
   letter-spacing: 0.14em;
 }
 
+.voice-replay-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgba(198, 168, 101, 0.82);
+  font: inherit;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.voice-replay-button:hover {
+  color: #f0d9a5;
+}
+
+.voice-replay-button:focus-visible {
+  outline: 1px solid rgba(198, 168, 101, 0.72);
+  outline-offset: 2px;
+}
+
 .dialogue-meta .translation-state {
   color: rgba(198, 168, 101, 0.72);
 }

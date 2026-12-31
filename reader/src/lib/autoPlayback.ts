@@ -2,6 +2,7 @@
 
 const AUTO_PLAY_BASE_DELAY_MS = 500;
 const AUTO_PLAY_CHARACTER_DELAY_MS = 200;
+export const VOICE_AUTO_PAUSE_MS = 600;
 
 /** Counts displayed characters without treating surrogate pairs as two characters. */
 export function countAutoPlaybackCharacters(text: string): number {
@@ -12,6 +13,11 @@ export function countAutoPlaybackCharacters(text: string): number {
 export function autoPlaybackDelayMs(characterCount: number): number {
   return AUTO_PLAY_BASE_DELAY_MS
     + Math.max(0, characterCount) * AUTO_PLAY_CHARACTER_DELAY_MS;
+}
+
+/** After a voiced sentence ends naturally, pause briefly before advancing. */
+export function voiceAutoPlaybackDelayMs(): number {
+  return VOICE_AUTO_PAUSE_MS;
 }
 
 /** Branches use the combined character count of all option labels. */

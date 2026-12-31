@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('fgoDesktop', {
 
   getLocalWar: (warId) => ipcRenderer.invoke('storage:getLocalWar', warId),
   getLocalScript: (scriptId) => ipcRenderer.invoke('storage:getLocalScript', scriptId),
+  getLocalVoiceIndex: (scriptId) => ipcRenderer.invoke('storage:getLocalVoiceIndex', scriptId),
   getLocalBgmCatalog: () => ipcRenderer.invoke('storage:getLocalBgmCatalog'),
   getLocalAssetIndex: () => ipcRenderer.invoke('storage:getLocalAssetIndex'),
 

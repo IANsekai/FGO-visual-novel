@@ -40,6 +40,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import {
   backgroundUrl,
@@ -62,6 +63,7 @@ import type { MessageLineView } from "../adv/message";
 import {
   autoPlaybackDelayMs,
   choiceAutoPlaybackCharacterCount,
+  voiceAutoPlaybackDelayMs,
 } from "../lib/autoPlayback";
 import {
   clearLastObservation,
@@ -121,6 +123,8 @@ import type {
   StoryLaunch,
 } from "../types";
 import { READER_BACKLOG_LIMIT } from "../types";
+import type { VoiceManager } from "../voice/VoiceManager";
+import { EMPTY_VOICE_STATE } from "../voice/voiceIndex";
 
 interface ReaderViewProps {
   story: StoryLaunch;
@@ -132,6 +136,10 @@ interface ReaderViewProps {
   audioContinuations?: AudioContinuationPool;
   bgmSession?: BgmPlaybackSession;
   gameState?: GameStateProvider;
+  /** Optional desktop-only offline voice track. */
+  voice?: VoiceManager;
+  /** Canonical CN message texts (fixed master name) for stable cnHash. */
+  voiceHashTexts?: string[];
   onNext: () => void;
   onExit: () => void;
   onOpenSaves?: () => void;
@@ -282,6 +290,8 @@ export function ReaderView({
   audioContinuations,
   bgmSession,
   gameState,
+  voice,
+  voiceHashTexts,
 }: ReaderViewProps) {
   const [settings, setSettings] = useState<ReaderSettings>(loadSettings);
   // DEBUG ONLY: this is intentionally session-local so calibration changes
@@ -376,9 +386,51 @@ export function ReaderView({
       : null,
     [currentMessage, prepared.program.messageCatalog],
   );
+  const voiceState = useSyncExternalStore(
+    useCallback(
+      (listener: () => void) => (voice ? voice.subscribe(listener) : () => undefined),
+      [voice],
+    ),
+    useCallback(() => (voice ? voice.getState() : EMPTY_VOICE_STATE), [voice]),
+    useCallback(() => (voice ? voice.getState() : EMPTY_VOICE_STATE), [voice]),
+  );
+  const voiceDialogueIndex = useMemo(() => {
+    if (!currentMessage || !currentMessageRecord) return null;
+    const index = prepared.program.messageCatalog.findIndex(
+      (entry) => entry.key === currentMessage.key,
+    );
+    return index >= 0 ? index + 1 : null;
+  }, [currentMessage?.key, currentMessageRecord?.key, prepared.program.messageCatalog]);
   const choiceTrailSignature = snapshot.choiceTrail
     .map((decision) => `${decision.choiceId}:${decision.optionIndex}`)
     .join("|");
+
+  useEffect(() => {
+    if (!voice) return;
+    if (phase !== "message" || !currentMessage || !currentMessageRecord || voiceDialogueIndex === null) {
+      void voice.setContext(null);
+      return;
+    }
+    const hashText = voiceHashTexts?.[voiceDialogueIndex - 1] ?? currentMessageRecord.text;
+    void voice.setContext({
+      scriptId: story.scriptId,
+      dialogueIndex: voiceDialogueIndex,
+      cnText: currentMessageRecord.text,
+      hashText,
+      speaker: currentMessage.speaker,
+    });
+  }, [
+    voice,
+    phase,
+    story.scriptId,
+    currentMessage?.key,
+    currentMessage?.speaker,
+    currentMessageRecord?.text,
+    voiceDialogueIndex,
+    voiceHashTexts,
+  ]);
+
+  useEffect(() => () => { voice?.stop(); }, [voice]);
 
   useEffect(() => {
     onProgress?.({
@@ -989,9 +1041,12 @@ export function ReaderView({
     // The script's own fade/ending beat has already finished. Advance on the
     // next task so React can commit the completed frame without adding a
     // noticeable empty-screen pause.
-    const timer = window.setTimeout(() => onNext(), 0);
+    const timer = window.setTimeout(() => {
+      voice?.stop();
+      onNext();
+    }, 0);
     return () => window.clearTimeout(timer);
-  }, [autoContinuing, onNext, panel, windowFocused]);
+  }, [autoContinuing, onNext, panel, voice, windowFocused]);
 
   useEffect(() => {
     setBackgroundFailed(false);
@@ -1028,26 +1083,38 @@ export function ReaderView({
   const resolveChoice = useCallback((choiceIndex: number, continueAutoPlay = false) => {
     if (phase !== "choice" || translation.preparing) return;
     setAudioUnlocked(true);
+    voice?.stop();
     if (!continueAutoPlay) {
       setAutoMode(false);
       setSkipMode(false);
     }
     selectChoice(choiceIndex);
-  }, [phase, selectChoice, translation.preparing]);
+  }, [phase, selectChoice, translation.preparing, voice]);
 
   const stopPlayback = useCallback(() => {
+    voice?.stop();
     executor.setFastPlay(false);
     setAutoMode(false);
     setSkipMode(false);
     setCtrlHeld(false);
     setUiHidden(false);
-  }, [executor]);
+  }, [executor, voice]);
 
   const handleGoBack = useCallback(() => {
     stopPlayback();
     setPanel("none");
     goBack();
   }, [goBack, stopPlayback]);
+
+  const handleExit = useCallback(() => {
+    voice?.stop();
+    onExit();
+  }, [onExit, voice]);
+
+  const handleNextStory = useCallback(() => {
+    voice?.stop();
+    onNext();
+  }, [onNext, voice]);
 
   const toggleAuto = useCallback(() => {
     setAudioUnlocked(true);
@@ -1063,10 +1130,11 @@ export function ReaderView({
       showToast("当前演出不允许跳过");
       return;
     }
+    if (!skipMode) voice?.stop();
     setSkipMode((value) => !value);
     setAutoMode(false);
     setCtrlHeld(false);
-  }, [showToast, snapshot.policy.skipAllowed]);
+  }, [showToast, skipMode, snapshot.policy.skipAllowed, voice]);
 
   const advance = handleTap;
   const playbackBlocked = panel !== "none" || !windowFocused || uiHidden || translation.preparing || completed;
@@ -1078,6 +1146,18 @@ export function ReaderView({
   const autoCharacterCount = currentChoice
     ? choiceAutoPlaybackCharacterCount(currentChoice.options)
     : currentMessage?.total ?? 0;
+  const voiceCanDelayAuto = Boolean(
+    voice
+    && phase === "message"
+    && voiceState.hasVoice
+    && !voiceState.muted
+    && voiceState.volume > 0,
+  );
+  const voiceResolvingForAuto = Boolean(
+    voice && phase === "message" && voiceState.status === "resolving",
+  );
+  const voicePlayingForAuto = voiceCanDelayAuto
+    && (voiceState.status === "loading" || voiceState.status === "playing");
 
   // Timers follow readable boundaries, independently of per-frame stage snapshots.
   useEffect(() => {
@@ -1089,10 +1169,17 @@ export function ReaderView({
       || phase === "wait" && snapshot.waitKind !== "input"
     ) return;
     if (!textComplete) return;
+    // A voiced line must finish before the normal character-count pause is
+    // scheduled.  Waiting for the async index lookup also avoids advancing
+    // before we know whether the current sentence has audio.
+    if (voiceResolvingForAuto || voicePlayingForAuto) return;
+    const delay = voiceCanDelayAuto
+      ? voiceAutoPlaybackDelayMs()
+      : autoPlaybackDelayMs(autoCharacterCount);
     const timer = window.setTimeout(() => {
       if (phase === "choice") resolveChoice(0, true);
       else tap();
-    }, autoPlaybackDelayMs(autoCharacterCount));
+    }, delay);
     return () => window.clearTimeout(timer);
   }, [
     autoMode,
@@ -1108,6 +1195,9 @@ export function ReaderView({
     resolveChoice,
     tap,
     textComplete,
+    voiceCanDelayAuto,
+    voicePlayingForAuto,
+    voiceResolvingForAuto,
   ]);
 
   useEffect(() => {
@@ -1162,9 +1252,9 @@ export function ReaderView({
       return true;
     }
     void leaveApplicationFullscreen().catch(() => undefined);
-    onExit();
+    handleExit();
     return true;
-  }), [onExit, panel]);
+  }), [handleExit, panel]);
 
   useEffect(() => () => {
     void leaveApplicationFullscreen().catch(() => undefined);
@@ -1402,7 +1492,7 @@ export function ReaderView({
           <>
             <header className="reader-header" onClick={(event) => event.stopPropagation()}>
               <div className="reader-title-block">
-                <button className="reader-tool reader-title-exit" onClick={onExit} title="返回标题" aria-label="返回标题">
+                <button className="reader-tool reader-title-exit" onClick={handleExit} title="返回标题" aria-label="返回标题">
                   <ArrowLeft size={16} /><span>返回标题</span>
                 </button>
                 <div>
@@ -1519,6 +1609,22 @@ export function ReaderView({
                     <span className="advance-indicator" aria-label="继续"><ChevronDown size={20} /></span>
                   )}
                   <div className="dialogue-meta">
+                    {voice && voiceState.hasVoice && phase === "message" && (
+                      <button
+                        type="button"
+                        className="voice-replay-button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setAudioUnlocked(true);
+                          voice.replay();
+                        }}
+                        title="重播本句语音"
+                        aria-label="重播本句语音"
+                      >
+                        <RotateCcw size={12} />
+                        <span>重播语音</span>
+                      </button>
+                    )}
                     <span>LOG {String(Math.max(snapshot.messageOrdinal, 1)).padStart(3, "0")}</span>
                     {translatedMode && (
                       <span className="translation-state">
@@ -1669,12 +1775,45 @@ export function ReaderView({
               </label>
               <div className="settings-info">
                 <span><strong>自动播放间隔</strong><small>按当前字数动态计算</small></span>
-                <p>普通文本：（0.2 × 字数 + 0.5）秒<br />分支：所有选项字数总和 × 0.2 + 0.5 秒<br />演出动画：使用脚本定义时长</p>
+                <p>普通文本：（0.2 × 字数 + 0.5）秒<br />有语音的对白：等待语音结束 + 0.6 秒<br />分支：所有选项字数总和 × 0.2 + 0.5 秒<br />演出动画：使用脚本定义时长</p>
               </div>
               <label>
                 <span><strong>BGM 音量</strong><small>{Math.round(settings.bgmVolume * 100)}%</small></span>
                 <input type="range" min="0" max="1" step="0.02" value={settings.bgmVolume} onChange={(event) => { setAudioUnlocked(true); setSettings((value) => ({ ...value, bgmVolume: Number(event.target.value) })); }} />
               </label>
+              {voice && (
+                <>
+                  <label>
+                    <span>
+                      <strong>语音音量</strong>
+                      <small>
+                        {Math.round(voiceState.volume * 100)}%
+                        {voiceState.muted ? " · 已静音" : ""}
+                      </small>
+                    </span>
+                    <input
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.01"
+                      value={voiceState.volume}
+                      onChange={(event) => {
+                        setAudioUnlocked(true);
+                        voice.setVolume(Number(event.target.value));
+                      }}
+                    />
+                  </label>
+                  <label className="switch-setting">
+                    <span><strong>静音语音</strong><small>仅静音玛修离线语音，不影响 BGM</small></span>
+                    <input
+                      type="checkbox"
+                      checked={voiceState.muted}
+                      onChange={(event) => voice.setMuted(event.target.checked)}
+                    />
+                    <i />
+                  </label>
+                </>
+              )}
               <label className="text-setting">
                 <span><strong>御主名称</strong><small>下次载入脚本时生效</small></span>
                 <input value={settings.masterName} maxLength={16} onChange={(event) => setSettings((value) => ({ ...value, masterName: event.target.value || "御主" }))} />
@@ -2184,9 +2323,9 @@ export function ReaderView({
             <div>
               <button onClick={handleGoBack}><ChevronLeft size={17} /> 返回最后一句</button>
               <button onClick={handleReplay}><RotateCcw size={17} /> 重新播放</button>
-              <button className={nextStory ? "" : "primary"} onClick={onExit}><ListMusic size={17} /> 返回目录</button>
+              <button className={nextStory ? "" : "primary"} onClick={handleExit}><ListMusic size={17} /> 返回目录</button>
               {nextStory && (
-                <button className="primary" onClick={onNext}>
+                <button className="primary" onClick={handleNextStory}>
                   <SkipForward size={17} /> 开始下一段剧情
                 </button>
               )}

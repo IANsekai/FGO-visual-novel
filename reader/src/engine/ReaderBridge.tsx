@@ -13,6 +13,8 @@ import type { PreparedCustomPackage, PreparedStory } from "../lib/storyPreparati
 import readerCss from "../styles.css?inline";
 import readerRuntimeCss from "../adv/runtime.css?inline";
 import { READER_BACKLOG_LIMIT } from "../types";
+import { VoiceManager } from "../voice/VoiceManager";
+import type { VoiceIndex } from "../voice/voiceIndex";
 
 export interface ReaderScript {
   scriptId: string;
@@ -338,6 +340,55 @@ function ReaderRoot({ options }: { options: OpenReaderOptions }) {
     (entries: ReaderBacklogEntry[]) => rememberScriptLog(backlogKey, currentScriptId, entries),
     [backlogKey, currentScriptId],
   );
+  const voiceHashTexts = useMemo(() => {
+    const result: Record<string, string[]> = {};
+    for (const script of options.scripts) {
+      try {
+        // Keep hashing independent of the player's chosen name/gender. The
+        // offline index is built with these fixed values, while dialogue text
+        // still renders with the live settings in `buildPlan`.
+        const canonical = compileFgoScript(script.text, script.scriptId, {
+          region: options.region,
+          masterName: "御主",
+          masterGender: "male",
+        });
+        result[script.scriptId] = canonical.messageCatalog.map((message) => message.text);
+      } catch {
+        result[script.scriptId] = [];
+      }
+    }
+    return result;
+  }, [options.region, options.scripts]);
+
+  const voice = useMemo(() => {
+    const desktop = (window as Window & {
+      fgoDesktop?: {
+        localProtocolBase?: string;
+        getLocalVoiceIndex?: (scriptId: string) => Promise<unknown>;
+        getSettings?: () => Promise<Record<string, unknown>>;
+        updateSettings?: (patch: { voiceVolume?: number; voiceMuted?: boolean }) => Promise<unknown>;
+      };
+    }).fgoDesktop;
+    if (!desktop?.getLocalVoiceIndex) return undefined;
+    return new VoiceManager({
+      getIndex: (scriptId) => desktop.getLocalVoiceIndex!(scriptId) as Promise<VoiceIndex | null>,
+      getSettings: desktop.getSettings ? () => desktop.getSettings!() : undefined,
+      updateSettings: desktop.updateSettings
+        ? (patch) => desktop.updateSettings!(patch)
+        : undefined,
+      baseUrl: desktop.localProtocolBase || "fgo-local://data",
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!voice) return;
+    void voice.init();
+    return () => voice.dispose();
+  }, [voice]);
+
+  useEffect(() => {
+    if (voice && currentScriptId) void voice.prefetch(currentScriptId);
+  }, [voice, currentScriptId]);
 
   const reportProgress = useCallback((progress: Omit<ReaderEngineProgress, "scriptIndex" | "scriptId">) => {
     const script = options.scripts[scriptIndex];
@@ -432,6 +483,8 @@ function ReaderRoot({ options }: { options: OpenReaderOptions }) {
       onExit={options.onExit}
       onOpenSaves={options.onOpenSaves}
       onProgress={reportProgress}
+      voice={voice}
+      voiceHashTexts={voiceHashTexts[script.scriptId]}
     />
   );
 }
@@ -636,5 +689,5 @@ window.FGOReaderEngine = {
       trace,
     };
   },
-  version: "fgo-reader-5a8e587+vn-bridge-1",
+  version: "fgo-reader-5a8e587+vn-bridge-voice-1",
 };

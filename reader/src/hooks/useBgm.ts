@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fallbackBgmUrl, getBgmCatalog } from "../data/atlas";
 import type { BgmEntry, Region } from "../types";
+import { effectiveBgmVolume, voiceDucking } from "../voice/ducking";
 
 type AudioStatus = "idle" | "locked" | "loading" | "playing" | "error";
 const clampVolume = (value: number) => Math.max(0, Math.min(1, Number.isFinite(value) ? value : 1));
@@ -8,6 +9,8 @@ const clampVolume = (value: number) => Math.max(0, Math.min(1, Number.isFinite(v
 export class BgmPlaybackSession {
   enabled = true;
   players: HTMLAudioElement[] = [];
+  /** Volume envelope before the independent voice duck multiplier. */
+  baseVolumes: number[] = [];
   currentIndex = -1;
   file: string | null = null;
   url: string | null = null;
@@ -16,7 +19,7 @@ export class BgmPlaybackSession {
   clear(): void {
     this.fadeToken++;
     for (const player of this.players) { player.pause(); player.removeAttribute("src"); player.load(); }
-    this.players = []; this.currentIndex = -1; this.file = this.url = null;
+    this.players = []; this.baseVolumes = []; this.currentIndex = -1; this.file = this.url = null;
   }
 }
 
@@ -60,6 +63,17 @@ export function useBgm({
   const fadeTokenRef = useMemo(() => ({ get current() { return playback.fadeToken; }, set current(value: number) { playback.fadeToken = value; } }), [playback]);
   const mutedRef = useRef(muted), volumeRef = useRef(clampVolume(volume));
   mutedRef.current = muted; volumeRef.current = clampVolume(volume);
+  const setPlayerBase = (index: number, base: number) => {
+    playback.baseVolumes[index] = clampVolume(base);
+    const player = playersRef.current[index];
+    if (player) {
+      player.volume = effectiveBgmVolume(
+        playback.baseVolumes[index],
+        voiceDucking.factorAt(),
+        false,
+      );
+    }
+  };
   useEffect(() => {
     for (const player of playersRef.current) {
       if (paused) player.pause();
@@ -102,6 +116,9 @@ export function useBgm({
       player.preload = "metadata";
     }
     playersRef.current = players;
+    if (playback.baseVolumes.length !== players.length) {
+      playback.baseVolumes = players.map(() => 0);
+    }
 
     return () => {
       fadeTokenRef.current += 1;
@@ -113,10 +130,35 @@ export function useBgm({
     const players = playersRef.current;
     if (!players.length) return;
 
-    const targetVolume = muted ? 0 : Math.max(0, Math.min(1, volume));
     const currentIndex = currentPlayerRef.current;
-    if (currentIndex >= 0) players[currentIndex].volume = targetVolume;
+    if (currentIndex >= 0) setPlayerBase(currentIndex, muted ? 0 : volume);
   }, [muted, volume]);
+
+  useEffect(() => {
+    const applyDuck = (now: number) => {
+      for (let index = 0; index < playback.players.length; index += 1) {
+        playback.players[index].volume = effectiveBgmVolume(
+          playback.baseVolumes[index] ?? 0,
+          voiceDucking.factorAt(now),
+          false,
+        );
+      }
+    };
+    let frame = 0;
+    const tick = (now: number) => {
+      applyDuck(now);
+      if (voiceDucking.isAnimating(now)) frame = requestAnimationFrame(tick);
+    };
+    const unsubscribe = voiceDucking.subscribe(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(tick);
+    });
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+      unsubscribe();
+    };
+  }, [playback]);
 
   useEffect(() => {
     const players = playersRef.current;
@@ -129,12 +171,13 @@ export function useBgm({
       setStatus("idle");
       if (!current) return;
       const token = ++fadeTokenRef.current;
-      const startVolume = current.volume;
+      const startVolume = playback.baseVolumes[currentPlayerRef.current]
+        ?? clampVolume(mutedRef.current ? 0 : volumeRef.current);
       const startedAt = performance.now();
       const fade = (time: number) => {
         if (token !== fadeTokenRef.current) return;
         const progress = fadeSeconds <= 0 ? 1 : Math.max(0, Math.min(1, (time - startedAt) / (fadeSeconds * 1000)));
-        current.volume = startVolume * (1 - progress);
+        setPlayerBase(currentPlayerRef.current, startVolume * (1 - progress));
         if (progress < 1) requestAnimationFrame(fade);
         else current.pause();
       };
@@ -164,7 +207,7 @@ export function useBgm({
       currentPlayerRef.current >= 0
     ) {
       const current = players[currentPlayerRef.current];
-      current.volume = muted ? 0 : volumeRef.current;
+      setPlayerBase(currentPlayerRef.current, mutedRef.current ? 0 : volumeRef.current);
       if (current.paused) {
         current.play().then(() => setStatus("playing")).catch(() => setStatus("error"));
       }
@@ -175,14 +218,13 @@ export function useBgm({
     const nextIndex = previousIndex === 0 ? 1 : 0;
     const previous = previousIndex >= 0 ? players[previousIndex] : null;
     const next = players[nextIndex];
-    const targetVolume = muted ? 0 : Math.max(0, Math.min(1, volume));
     const audioUrl = resolvedAudioUrl;
     const token = ++fadeTokenRef.current;
 
     next.pause();
     next.src = audioUrl;
     next.currentTime = 0;
-    next.volume = 0;
+    setPlayerBase(nextIndex, 0);
     currentPlayerRef.current = nextIndex;
     currentFileRef.current = fileName;
     currentUrlRef.current = audioUrl;
@@ -194,13 +236,15 @@ export function useBgm({
       .then(() => {
         if (token !== fadeTokenRef.current) return;
         setStatus("playing");
-        const previousStart = previous?.volume ?? 0;
+        const previousStart = previousIndex >= 0
+          ? playback.baseVolumes[previousIndex] ?? 0
+          : 0;
         const startedAt = performance.now();
         const fade = (time: number) => {
           if (token !== fadeTokenRef.current) return;
           const progress = fadeSeconds <= 0 ? 1 : Math.max(0, Math.min(1, (time - startedAt) / (fadeSeconds * 1000)));
-      next.volume = (mutedRef.current ? 0 : volumeRef.current) * progress;
-          if (previous) previous.volume = previousStart * (1 - progress);
+          setPlayerBase(nextIndex, (mutedRef.current ? 0 : volumeRef.current) * progress);
+          if (previous) setPlayerBase(previousIndex, previousStart * (1 - progress));
           if (progress < 1) requestAnimationFrame(fade);
           else previous?.pause();
         };
