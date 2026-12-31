@@ -1,4 +1,6 @@
-# 玛修离线日语语音（war_id=100）
+# 冬木离线日语语音（war_id=100）
+
+> **2027-01-01 当前状态：已接入 5 个模型——Mash 91、Cu 100、Olga 326、Lev 108、Fou 22，共 647 条 / 31 个剧本。** 玛修/库·丘林为情绪重塑版，Olga/Lev 为新接入；Fou 官方叫声和旧音频全部保留。奥尔加/雷夫的模型、QA、跳过句、备份与回滚见 [cast_expansion.md](cast_expansion.md)；Mash/Cu 重塑见 [emotion_rework.md](emotion_rework.md)。下文是 2026-12-31 / 2027-01-01 早间生产批次的历史说明，其中“仅 213 条”“未新增 Olga/Lev”“旧 voiceKey”等表述不再代表当前索引。
 
 本目录记录冬木序章第 1 节（quest `1000000`，脚本 `0100000010` / `0100000011`）的
 「日配中字」垂直闭环实现。目标分支为 **`new-test`（主线）**，目标客户端为
@@ -12,14 +14,16 @@
 指向主线资源目录）：
 
 - 脚本：`<data>/scripts_jp/{scriptId}.txt`（4 份，缺失时才从 Atlas JP 下载）
-- 语音：`<data>/assets/Voice/mash_kyrielight/{voice_key}.opus`
+- 语音：`<data>/assets/Voice/{mash_kyrielight,cu_chulainn_caster,fou_official}/{voice_key}.opus`
 - 索引：`<data>/assets/Voice/index/{scriptId}.json`
-- 生产批次清单：`<data>/voice_manifest.json`
+- 当前生产清单：`<data>/voice_manifest_emotion_rework.json`
+- 上一版生产清单：`<data>/voice_manifest_cast.json`（历史）
+- 旧玛修生产清单：`<data>/voice_manifest.json`
 - 生产质检复核清单：`<data>/review_list.md`
 - 构建中间件：`<data>/voice_build/war100/`（catalog、plan、lines、日志）
 
-本次同时在仓库 `data/` 镜像了 `scripts_jp/`、`assets/Voice/index/` 与
-`assets/Voice/mash_kyrielight/`，便于在 `resourceDir` 未配置或开发默认数据目录时
+当前同时在仓库 `data/` 镜像了 `scripts_jp/`、`assets/Voice/index/` 与
+`assets/Voice/{mash_kyrielight,cu_chulainn_caster,fou_official}/`，便于在 `resourceDir` 未配置或开发默认数据目录时
 直接验证；这些文件同样被 `.gitignore` 的 `/data/` 规则忽略。
 
 仓库侧 `/data/` 被 `.gitignore` 整目录忽略；音频、索引、JP 脚本都不会进入 Git。
@@ -54,9 +58,9 @@ python tools\voice\war100_voice_pipeline.py --phase index
 | `dialogueIndex` | 1-based `messageCatalog` 序号，与阅读器当前对白一致 |
 | `cnHash` | 固定以御主名 `御主`、男性编译出的 CN 文本的 SHA-1 |
 | `assetId` | 该句所属玛修立绘 assetId（`98001000` 或 `8001000`） |
-| `modelId` | `mash_kyrielight` |
-| `voiceKey` | `sha1(modelId|emotion|normalized_text_jp)[:12]` |
-| `audioRelPath` | `assets/Voice/mash_kyrielight/{voiceKey}.opus` |
+| `modelId` | 玛修 `mash_kyrielight`；扩展角色见 [war100_cast_voice.md](war100_cast_voice.md)（库·丘林 `cu_chulainn_caster`、芙芙 `fou_official`） |
+| `voiceKey` | 情绪导演版为 `sha1(modelId|emotion|speed_factor|normalized_text_jp)[:12]`；旧生产键为 `sha1(modelId|emotion|normalized_text_jp)[:12]` |
+| `audioRelPath` | `assets/Voice/{modelId}/{voiceKey}.opus` |
 | `durationSec` | Opus 成品时长 |
 
 运行时只有 `dialogueIndex` 命中且规范化 CN 文本的 SHA-1 等于 `cnHash` 才会播放；
@@ -90,7 +94,7 @@ D:\fgo\fgo-vn-mainline\FGO剧情视觉小说.exe
 进入 **章节选择 → 第一部 → 序章：燃烧污染都市 冬木 → 第 1 节 序章**。
 第 1 节中第一句可发声的玛修台词是 `0100000011` 的第 4 句：读者进入该句后，
 对白区会出现「重播语音」，并播放
-`assets/Voice/mash_kyrielight/ccdab371fca1.opus`。
+`assets/Voice/mash_kyrielight/cff077f85b75.opus`（2027-01-01 情绪重塑版）。
 
 开发环境若由运行时注入了 `ELECTRON_RUN_AS_NODE=1`，需要先清除该变量再启动，
 否则 Electron 会以 Node 模式运行导致主进程报 `protocol` 未定义。这是启动环境问题，
@@ -118,7 +122,7 @@ npm run build:reader
 - `scripts/test-voice-ipc.cjs`：settings 默认值与持久化、无索引返回 `null`、
   路径安全、`.opus` MIME、索引 IPC 与 Range 接线。
 
-2026-12-31 的打包主线客户端（`D:\fgo\fgo-vn-mainline`）实机验证：第 1 节 004 句播放了
+2026-12-31 的打包主线客户端（`D:\fgo\fgo-vn-mainline`）旧生产批次实机验证：第 1 节 004 句播放了
 `fgo-local://data/assets/Voice/mash_kyrielight/ccdab371fca1.opus`（voice volume
 0.85，duration 4.5365 s，自然结束）；期间 BGM `BGM_EVENT_2` 从剧本目标 0.1
 平滑压到 0.058，结束后恢复 0.1；设置面板显示语音音量 85% 与静音语音开关。
